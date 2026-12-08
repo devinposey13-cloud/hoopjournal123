@@ -165,15 +165,13 @@ export default function PublicProfile() {
         }
 
         if (clipsData) {
-          const clipsWithUrls = await Promise.all(
+          const { data: urlData } = await supabase.functions.invoke('get-public-clip-urls', {
+          body: { clipIds: (clipsData).map((c) => c.id) },
+        });
+        const clipUrls: Record<string, string> = urlData?.urls || {};
+        const clipsWithUrls = await Promise.all(
             clipsData.map(async (c) => {
-              let url = '';
-              if (c.file_path) {
-                const { data: signedData } = await supabase.storage
-                  .from('video-clips')
-                  .createSignedUrl(c.file_path, 3600);
-                url = signedData?.signedUrl || '';
-              }
+              const url = clipUrls[c.id] || '';
               return {
                 id: c.id,
                 title: c.title,

@@ -15,6 +15,13 @@
       "when": 1796746039309,
       "tag": "0001_restrict_public_clip_files",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796746147559,
+      "tag": "0002_owner_only_clip_files_and_flag_scope",
+      "breakpoints": true
     }
   ]
 }
