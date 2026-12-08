@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { HoopJournalMark } from '@/components/HoopJournalBrand';
 import { Button } from '@/components/ui/button';
 import { LongPressButton } from '@/components/ui/long-press-button';
 import { Switch } from '@/components/ui/switch';
@@ -734,11 +735,14 @@ export function LiveStatCapture({
       )}
       
       {/* Header - Compact */}
-      <div className="bg-card border-b border-border px-3 py-2 flex items-center justify-between sticky top-0 z-10">
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setShowCancelConfirm(true)}>
-          <ArrowLeft className="w-4 h-4" />
-        </Button>
-        <div className="text-center flex items-center gap-2">
+      <div className="bg-card border-b border-border px-3 py-2 flex items-center justify-between gap-1 sticky top-0 z-10">
+        <div className="flex shrink-0 items-center gap-1">
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setShowCancelConfirm(true)} aria-label="Leave live capture">
+            <ArrowLeft className="w-4 h-4" />
+          </Button>
+          <HoopJournalMark className="h-7 w-7" />
+        </div>
+        <div className="text-center flex min-w-0 items-center gap-2">
           {/* LIVE Indicator */}
           <Badge variant="destructive" className="animate-pulse gap-1 px-2 py-0.5 text-[10px]">
             <Radio className="w-3 h-3" />
@@ -746,7 +750,7 @@ export function LiveStatCapture({
           </Badge>
           <div>
             <p className="text-[10px] text-muted-foreground uppercase tracking-wider">vs</p>
-            <p className="font-semibold text-sm leading-tight">{opponent}</p>
+            <p className="break-words font-semibold text-sm leading-tight">{opponent}</p>
           </div>
         </div>
         <div className="flex items-center gap-0.5">

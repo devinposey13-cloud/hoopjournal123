@@ -1,3 +1,8 @@
+import {
+  actionInfo, statActions, summarizeStats, playerGameStats, validActionsFor,
+  type ActionId,
+} from '@/features/game-capture/stats';
+
 import type { GameStats } from '@/types/basketball';
 
 export const home = 'Metro Flight';
@@ -11,30 +16,6 @@ export const players = [
 ] as const;
 export type PlayerId = (typeof players)[number]['id'];
 export type Scorer = PlayerId | 'opponent';
-type Shot = 'two' | 'three' | 'free';
-type Count = 'oreb' | 'dreb' | 'assists' | 'steals' | 'blocks' | 'turnovers' | 'fouls';
-type StatAction = { label: string; shot?: Shot; made?: boolean; points?: number; count?: Count; opponent?: boolean };
-
-export const actions = {
-  twoMake: { label: '2-point make', shot: 'two', made: true, points: 2 },
-  twoMiss: { label: '2-point miss', shot: 'two' },
-  threeMake: { label: '3-point make', shot: 'three', made: true, points: 3 },
-  threeMiss: { label: '3-point miss', shot: 'three' },
-  ftMake: { label: 'Free throw make', shot: 'free', made: true, points: 1 },
-  ftMiss: { label: 'Free throw miss', shot: 'free' },
-  oreb: { label: 'Offensive rebound', count: 'oreb' },
-  dreb: { label: 'Defensive rebound', count: 'dreb' },
-  ast: { label: 'Assist', count: 'assists' },
-  stl: { label: 'Steal', count: 'steals' },
-  blk: { label: 'Block', count: 'blocks' },
-  tov: { label: 'Turnover', count: 'turnovers' },
-  foul: { label: 'Foul', count: 'fouls' },
-  opp1: { label: '1 point', points: 1, opponent: true },
-  opp2: { label: '2 points', points: 2, opponent: true },
-  opp3: { label: '3 points', points: 3, opponent: true },
-} satisfies Record<string, StatAction>;
-
-export type ActionId = keyof typeof actions;
 type PlayInfo = { player: Scorer; action: ActionId };
 export type Play = PlayInfo & { id: number; quarter: number };
 export type Game = {
@@ -46,11 +27,9 @@ export type Game = {
   selected: PlayerId;
 };
 
-const statActions = Object.keys(actions) as ActionId[];
-export const actionInfo = (action: ActionId): StatAction => actions[action];
-export const validActionsFor = (player: Scorer) => statActions.filter(
-  action => Boolean(actionInfo(action).opponent) === (player === 'opponent'),
-);
+export { actionInfo, validActionsFor };
+export type { ActionId };
+
 export const scorerName = (player: Scorer) => players.find(p => p.id === player)?.name ?? away;
 export const periodName = (quarter: number) => quarter === 5 ? 'OT' : `Q${quarter}`;
 
@@ -138,50 +117,13 @@ export function undoPlay(game: Game): Game {
   return { ...game, plays, undo: game.undo.slice(0, -1) };
 }
 
-const emptyShot = () => ({ made: 0, attempts: 0 });
-const emptyStats = () => ({
-  points: 0, oreb: 0, dreb: 0, assists: 0, steals: 0, blocks: 0, turnovers: 0, fouls: 0,
-  two: emptyShot(), three: emptyShot(), free: emptyShot(),
-});
-type Stats = ReturnType<typeof emptyStats>;
-
-function accumulate(stats: Stats, action: StatAction) {
-  stats.points += action.points ?? 0;
-  if (action.shot) {
-    stats[action.shot].attempts++;
-    stats[action.shot].made += Number(Boolean(action.made));
-  }
-  if (action.count) stats[action.count]++;
-}
-
 export function summarize(plays: Play[]) {
-  const rows: Record<PlayerId, Stats> = { kai: emptyStats(), jalen: emptyStats(), mateo: emptyStats(),
-    zion: emptyStats(), avery: emptyStats() };
-  const total = emptyStats();
-  let opponent = 0;
-  for (const play of plays) {
-    const action = actionInfo(play.action);
-    if (play.player === 'opponent') {
-      opponent += action.points ?? 0;
-    } else {
-      accumulate(rows[play.player], action);
-      accumulate(total, action);
-    }
-  }
-  return { rows, total, opponent };
+  return summarizeStats(players.map(player => player.id), plays);
 }
 
 export function asGameStats(player: PlayerId, summary: ReturnType<typeof summarize>): GameStats {
-  const stats = summary.rows[player];
-  return {
+  return playerGameStats(summary.rows[player], {
     id: `sample-${player}`, date: '2026-07-18T12:00:00', opponent: away, teamName: home,
-    points: stats.points, rebounds: stats.oreb + stats.dreb, offensiveRebounds: stats.oreb,
-    defensiveRebounds: stats.dreb, assists: stats.assists, steals: stats.steals, blocks: stats.blocks,
-    turnovers: stats.turnovers, fouls: stats.fouls, minutesPlayed: 0,
-    fgMade: stats.two.made + stats.three.made, fgAttempted: stats.two.attempts + stats.three.attempts,
-    threePtMade: stats.three.made, threePtAttempted: stats.three.attempts,
-    ftMade: stats.free.made, ftAttempted: stats.free.attempts,
-    isWin: summary.total.points > summary.opponent, finalScoreUs: summary.total.points,
-    finalScoreThem: summary.opponent,
-  };
+    finalScoreUs: summary.total.points, finalScoreThem: summary.opponent,
+  });
 }

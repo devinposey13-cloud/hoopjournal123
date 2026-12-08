@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { MobileJournalHeader } from '@/components/HoopJournalBrand';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/hooks/useAuth';
 import { PlayerCard } from '@/components/dashboard/PlayerCard';
@@ -136,6 +137,7 @@ export function GuestDashboard() {
 
   return (
     <div className="min-h-screen bg-background pb-20">
+      <MobileJournalHeader />
       {/* Guest banner */}
       <div className="bg-primary/10 border-b border-primary/20 px-4 py-2 flex items-center justify-between">
         <p className="text-xs text-primary font-medium">
@@ -165,10 +167,11 @@ export function GuestDashboard() {
               xpProgress={{ current_level: 5, current_xp: 420 }}
             />
 
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               <Button className="flex-1 gradient-primary font-semibold" onClick={guard}>
                 <Plus className="w-4 h-4 mr-2" /> Log Game
               </Button>
+              <Button asChild variant="outline" className="flex-1"><Link to="/team-mode">Team Mode</Link></Button>
             </div>
 
             <RecentActivity

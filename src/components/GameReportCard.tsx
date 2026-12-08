@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import type { GameStats } from '@/types/basketball';
-import { ReportCardCanvas, FICTIONAL_GAME_LABEL, courtsideReport, getReportResult, type ExportFormat } from '@/components/report-card/ReportCardCanvas';
+import { ReportCardCanvas, FICTIONAL_GAME_LABEL, TEAM_GAME_LABEL, courtsideReport, getReportResult, type ExportFormat } from '@/components/report-card/ReportCardCanvas';
 import { SocialPreview } from '@/components/report-card/SocialPreview';
 import { getGameGradeData } from '@/utils/gameGrading';
 
@@ -19,6 +19,7 @@ interface GameReportCardProps {
   avatarUrl?: string;
   allGames?: GameStats[];
   sampleGame?: boolean;
+  teamGame?: boolean;
 }
 
 const FORMATS = {
@@ -30,7 +31,7 @@ const FONT = courtsideReport.font;
 
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-export function GameReportCard({ open, onOpenChange, game, playerName, playerTeam, avatarUrl, allGames, sampleGame = false }: GameReportCardProps) {
+export function GameReportCard({ open, onOpenChange, game, playerName, playerTeam, avatarUrl, allGames, sampleGame = false, teamGame = false }: GameReportCardProps) {
   const previewFrame = useRef<HTMLDivElement>(null);
   const [previewWidth, setPreviewWidth] = useState(340);
   useEffect(() => {
@@ -47,15 +48,15 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
   const [exporting, setExporting] = useState(false);
   const [copied, setCopied] = useState(false);
   const [platform, setPlatform] = useState<'instagram' | 'twitter' | 'imessage'>('instagram');
-  const [exportFormat, setExportFormat] = useState<ExportFormat>(sampleGame ? 'post' : 'story');
+  const [exportFormat, setExportFormat] = useState<ExportFormat>(sampleGame || teamGame ? 'post' : 'story');
   const [showSafeZones, setShowSafeZones] = useState(false);
   const [showIOSHelp, setShowIOSHelp] = useState(false);
 
   const { w: CANVAS_W, h: CANVAS_H } = FORMATS[exportFormat];
 
   const fileName = useMemo(() =>
-    `hoop-journal-${sampleGame ? 'sample-' : ''}game-card-vs-${game.opponent.replace(/\s+/g, '-').toLowerCase()}.png`,
-    [game.opponent, sampleGame]
+    `hoop-journal-${sampleGame ? 'sample-' : teamGame ? 'team-' : ''}game-card-vs-${game.opponent.replace(/\s+/g, '-').toLowerCase()}.png`,
+    [game.opponent, sampleGame, teamGame]
   );
 
   const gradeData = useMemo(() => getGameGradeData(game), [game]);
@@ -534,13 +535,13 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
         } catch { /* badge load failed, skip */ }
       }
 
-      const sampleLabel = textPositions.get('sample-label');
-      if (sampleLabel) {
+      const modeLabel = textPositions.get('mode-label');
+      if (modeLabel) {
         ctx.font = `800 19px ${FONT}`;
         ctx.fillStyle = courtsideReport.accent;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(FICTIONAL_GAME_LABEL, sampleLabel.x, sampleLabel.cy);
+        ctx.fillText(sampleGame ? FICTIONAL_GAME_LABEL : TEAM_GAME_LABEL, modeLabel.x, modeLabel.cy);
       }
 
       return new Promise((resolve) => out.toBlob((blob) => resolve(blob ?? null), 'image/png'));
@@ -548,7 +549,7 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
       console.error('[ReportCard] Export failed:', err);
       return null;
     }
-  }, [CANVAS_W, CANVAS_H, exportFormat, gradeData, game, playerName, playerTeam]);
+  }, [CANVAS_W, CANVAS_H, exportFormat, gradeData, game, playerName, playerTeam, sampleGame]);
 
   const handleSaveShare = async () => {
     setExporting(true);
@@ -645,6 +646,7 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
             exportFormat={exportFormat}
             showSafeZones={false}
             sampleGame={sampleGame}
+            teamGame={teamGame}
           />
         </div>
       )}
@@ -655,7 +657,7 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
 
           {/* Header */}
           <div className="px-4 pt-4 pb-2 shrink-0 space-y-2">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest text-center mb-2">{sampleGame ? FICTIONAL_GAME_LABEL : 'Share Game Card'}</p>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest text-center mb-2">{sampleGame ? FICTIONAL_GAME_LABEL : teamGame ? 'Team report card' : 'Share Game Card'}</p>
             <SocialPreview platform={platform} onPlatformChange={setPlatform} />
 
             {/* Export Format & Safe Zone Toggle */}
@@ -714,6 +716,7 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
                     exportFormat={exportFormat}
                     showSafeZones={showSafeZones}
                     sampleGame={sampleGame}
+                    teamGame={teamGame}
                   />
                 </div>
               </div>

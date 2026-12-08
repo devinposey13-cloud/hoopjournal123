@@ -5,6 +5,7 @@ import { useCloudData } from '@/hooks/useCloudData';
 import { useAdmin } from '@/hooks/useAdmin';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Navigation, Tab } from '@/components/Navigation';
+import { MobileJournalHeader } from '@/components/HoopJournalBrand';
 import { BottomNavigation } from '@/components/BottomNavigation';
 import { DashboardSkeleton } from '@/components/skeletons/DashboardSkeleton';
 import { Input } from '@/components/ui/input';
@@ -222,6 +223,7 @@ export default function Profile() {
   return (
     <div className={cn("min-h-screen bg-background", isMobile ? "pb-20" : "")}>
       {/* Desktop Navigation */}
+      {isMobile && <MobileJournalHeader />}
       {!isMobile && (
         <Navigation
           activeTab="settings"

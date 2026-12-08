@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, useEffect } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -36,6 +36,7 @@ import DeleteAccount from "./pages/DeleteAccount";
 import { AppleAuthDebugOverlay } from "./components/settings/AppleAuthDebugOverlay";
 
 const queryClient = new QueryClient();
+const TeamMode = lazy(() => import("./features/team-mode/TeamMode"));
 
 // Check for OAuth errors in URL on app load
 function OAuthErrorHandler() {
@@ -96,6 +97,7 @@ const App = () => (
               <Route path="/auth/callback" element={<OAuthCallback />} />
 
               <Route path="/" element={<Index />} />
+              <Route path="/team-mode" element={<TeamMode />} />
               <Route path="/log" element={<Log />} />
               <Route path="/log/:subTab" element={<Log />} />
               <Route path="/progress" element={<Progress />} />

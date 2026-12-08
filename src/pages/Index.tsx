@@ -4,6 +4,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { AnimatePresence } from 'framer-motion';
 import { Navigation, Tab } from '@/components/Navigation';
 import { BroadcastNotifications } from '@/components/BroadcastNotifications';
+import { MobileJournalHeader } from '@/components/HoopJournalBrand';
 import { BottomNavigation } from '@/components/BottomNavigation';
 import { PlayerHeader } from '@/components/PlayerHeader';
 import { GameCard } from '@/components/GameCard';
@@ -670,6 +671,7 @@ export default function Index() {
   if (dataLoading) {
     return (
       <div className={`min-h-screen bg-background ${isMobile ? 'pb-20' : ''}`}>
+        {isMobile && <MobileJournalHeader />}
         {!isMobile && (
           <Navigation 
             activeTab={activeTab} 
@@ -718,6 +720,7 @@ export default function Index() {
   return (
     <div className={`min-h-screen bg-background ${isMobile ? 'pb-20' : ''}`}>
       {/* Desktop: Top Navigation */}
+      {isMobile && <MobileJournalHeader />}
       {!isMobile && (
         <Navigation 
           activeTab={activeTab} 

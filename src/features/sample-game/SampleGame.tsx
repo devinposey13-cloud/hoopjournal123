@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { otherStats, shotGroups } from '@/features/game-capture/stats';
 import { GameReportCard } from '@/components/GameReportCard';
-import hoopJournalLogo from '@/assets/hoop-journal-logo-v2.png';
+import { HoopJournalBrand } from '@/components/HoopJournalBrand';
 import {
   actionInfo, asGameStats, away, changePlay, home, periodName, players, readSampleGame,
   sampleGame, scorerName, summarize, undoPlay, validActionsFor,
@@ -13,15 +14,6 @@ import type { ActionId, Play, Scorer } from './game';
 
 const storageKey = 'hoop-journal:sample-game:v1';
 const periods = [1, 2, 3, 4, 5];
-const shotGroups = [
-  { label: '2-point', make: 'twoMake', miss: 'twoMiss' },
-  { label: '3-point', make: 'threeMake', miss: 'threeMiss' },
-  { label: 'Free throw', make: 'ftMake', miss: 'ftMiss' },
-] as const;
-const otherStats = [
-  ['oreb', 'Off. reb'], ['dreb', 'Def. reb'], ['ast', 'Assist'], ['stl', 'Steal'],
-  ['blk', 'Block'], ['tov', 'Turnover'], ['foul', 'Foul'],
-] as const;
 const selectClass = 'min-h-11 min-w-0 rounded-md border border-input bg-secondary px-2 text-sm text-foreground';
 
 function initialGame() {
@@ -75,11 +67,8 @@ export default function SampleGame() {
     <div className="min-h-screen bg-background">
       <header className="courtside-nav border-b border-border">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:px-6">
-          <Link to="/" className="flex min-h-11 items-center gap-2 text-base font-extrabold tracking-tight sm:text-lg">
-            <img src={hoopJournalLogo} alt="" className="h-8 w-8 rounded-lg" />
-            <span>Hoop<span className="text-primary"> Journal</span></span>
-          </Link>
-          <Button asChild variant="outline" size="sm"><Link to="/">Welcome</Link></Button>
+          <HoopJournalBrand />
+          <Button asChild variant="outline" className="min-h-11" size="sm"><Link to="/team-mode">Open Team Mode</Link></Button>
         </div>
       </header>
 

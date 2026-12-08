@@ -11,6 +11,7 @@ import appStoreBadge from '@/assets/app-store-badge.svg';
 export type ExportFormat = 'story' | 'post';
 
 export const FICTIONAL_GAME_LABEL = 'Fictional AAU Demo Game';
+export const TEAM_GAME_LABEL = 'Team Mode';
 
 export const courtsideReport = {
   background: '#10141b',
@@ -41,6 +42,7 @@ interface ReportCardCanvasProps {
   exportFormat?: ExportFormat;
   showSafeZones?: boolean;
   sampleGame?: boolean;
+  teamGame?: boolean;
 }
 
 function getBestImpact(game: GameStats) {
@@ -68,7 +70,7 @@ const SAFE = {
 } as const;
 
 export const ReportCardCanvas = forwardRef<HTMLDivElement, ReportCardCanvasProps>(
-  ({ game, playerName, playerTeam, avatarUrl, allGames, exportFormat = 'story', showSafeZones = false, sampleGame = false }, ref) => {
+  ({ game, playerName, playerTeam, avatarUrl, allGames, exportFormat = 'story', showSafeZones = false, sampleGame = false, teamGame = false }, ref) => {
     const { grade, color, glow, tags, xpEarned, gameScore } = getGameGradeData(game);
     const bestImpact = getBestImpact(game);
     const { w: CANVAS_W, h: CANVAS_H } = FORMATS[exportFormat];
@@ -142,11 +144,11 @@ export const ReportCardCanvas = forwardRef<HTMLDivElement, ReportCardCanvasProps
           background: 'linear-gradient(180deg, transparent, rgba(100,116,139,0.08) 30%, rgba(100,116,139,0.08) 70%, transparent)',
         }} />
 
-        {sampleGame && (
-          <div data-canvas-text="sample-label" style={{
+        {(sampleGame || teamGame) && (
+          <div data-canvas-text="mode-label" style={{
             position: 'absolute', top: 16, left: SAFE.left, color: courtsideReport.accent,
             fontSize: 19, fontWeight: 800, letterSpacing: '0.08em',
-          }}>{FICTIONAL_GAME_LABEL}</div>
+          }}>{sampleGame ? FICTIONAL_GAME_LABEL : TEAM_GAME_LABEL}</div>
         )}
 
         {/* ── Instagram Safe Zone Overlay (debug/preview only) ── */}
@@ -409,7 +411,7 @@ export const ReportCardCanvas = forwardRef<HTMLDivElement, ReportCardCanvasProps
                 ))}
               </div>
             )}
-            {!sampleGame && (
+            {!sampleGame && !teamGame && (
               <div data-canvas-xp="true" style={{
                 background: 'linear-gradient(135deg, rgba(255,107,0,0.18), rgba(255,165,0,0.08))',
                 border: '1px solid rgba(255,107,0,0.3)',

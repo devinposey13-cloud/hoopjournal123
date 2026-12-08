@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { LayoutDashboard, ClipboardPlus, TrendingUp, MessageCircle, MoreHorizontal, Gamepad2, Settings, Shield, CalendarRange, UserCircle, LogOut, UserPlus, HelpCircle, MessageSquare, Bell, Zap } from 'lucide-react';
-import hoopJournalLogo from '@/assets/hoop-journal-logo-v2.png';
+import { LayoutDashboard, ClipboardPlus, TrendingUp, MessageCircle, MoreHorizontal, Gamepad2, Settings, Shield, CalendarRange, UserCircle, LogOut, UserPlus, HelpCircle, MessageSquare, Bell, Zap, Users } from 'lucide-react';
+import { HoopJournalBrand } from '@/components/HoopJournalBrand';
 import { SeasonSelector } from './SeasonSelector';
 import { ProfileSelector } from './profile/ProfileSelector';
 import { AddProfileDialog } from './profile/AddProfileDialog';
@@ -146,15 +146,7 @@ export function Navigation({
     <nav className="sticky top-0 z-50 courtside-nav backdrop-blur-lg border-b border-border">
       <div className="container mx-auto px-4">
         <div className="flex items-center h-16">
-          {/* Logo - fixed width for balance */}
-          <div className="flex items-center gap-3 w-48">
-            <div className="w-10 h-10 rounded-xl overflow-hidden flex items-center justify-center">
-              <img src={hoopJournalLogo} alt="Hoop Journal" className="w-full h-full object-cover" />
-            </div>
-            <span className="text-lg font-bold text-foreground hidden sm:block">
-              Hoop Journal™
-            </span>
-          </div>
+          <div className="w-48"><HoopJournalBrand /></div>
 
           {/* Navigation Tabs - centered */}
           <div className="flex-1 flex justify-center">
@@ -243,6 +235,13 @@ export function Navigation({
                 <DropdownMenuLabel className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold px-3 py-1">
                   App
                 </DropdownMenuLabel>
+                <DropdownMenuItem
+                  onClick={() => { navigate('/team-mode'); setMoreMenuOpen(false); }}
+                  className="flex items-center gap-3 px-3 py-2.5 cursor-pointer"
+                >
+                  <Users className="w-4 h-4" aria-hidden="true" />
+                  <span>Team Mode</span>
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => handleMoreItemClick({ id: 'settings' as Tab, label: 'Settings', icon: Settings })}
                   className={cn('flex items-center gap-3 px-3 py-2.5 cursor-pointer', activeTab === 'settings' && 'bg-primary/10 text-primary')}
