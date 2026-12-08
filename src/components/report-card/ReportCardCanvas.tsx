@@ -10,6 +10,28 @@ import appStoreBadge from '@/assets/app-store-badge.svg';
 
 export type ExportFormat = 'story' | 'post';
 
+export const FICTIONAL_GAME_LABEL = 'Fictional AAU Demo Game';
+
+export const courtsideReport = {
+  background: '#10141b',
+  surface: '#1a2535',
+  border: '#3a4b62',
+  text: '#f5f6f9',
+  muted: '#abb7c8',
+  accent: '#ff805e',
+  onAccent: '#211711',
+  font: "'Helvetica Neue', Arial, sans-serif",
+} as const;
+
+export function getReportResult(game: GameStats) {
+  const hasScore = game.finalScoreUs !== undefined && game.finalScoreThem !== undefined;
+  const tie = hasScore && game.finalScoreUs === game.finalScoreThem;
+  const result = tie ? 'TIE' : game.isWin ? 'WIN' : 'LOSS';
+  const score = hasScore ? ` ${game.finalScoreUs} – ${game.finalScoreThem}` : '';
+  const color = tie ? '#a8bfe7' : game.isWin ? '#8cddba' : '#ff9d93';
+  return { text: result + score, color };
+}
+
 interface ReportCardCanvasProps {
   game: GameStats;
   playerName: string;
@@ -18,6 +40,7 @@ interface ReportCardCanvasProps {
   allGames?: GameStats[];
   exportFormat?: ExportFormat;
   showSafeZones?: boolean;
+  sampleGame?: boolean;
 }
 
 function getBestImpact(game: GameStats) {
@@ -45,7 +68,7 @@ const SAFE = {
 } as const;
 
 export const ReportCardCanvas = forwardRef<HTMLDivElement, ReportCardCanvasProps>(
-  ({ game, playerName, playerTeam, avatarUrl, allGames, exportFormat = 'story', showSafeZones = false }, ref) => {
+  ({ game, playerName, playerTeam, avatarUrl, allGames, exportFormat = 'story', showSafeZones = false, sampleGame = false }, ref) => {
     const { grade, color, glow, tags, xpEarned, gameScore } = getGameGradeData(game);
     const bestImpact = getBestImpact(game);
     const { w: CANVAS_W, h: CANVAS_H } = FORMATS[exportFormat];
@@ -57,9 +80,7 @@ export const ReportCardCanvas = forwardRef<HTMLDivElement, ReportCardCanvasProps
       return highs.filter(h => h.gameId === game.id);
     }, [allGames, game.id]);
 
-    const scoreDisplay = game.finalScoreUs !== undefined && game.finalScoreThem !== undefined
-      ? `${game.finalScoreUs} – ${game.finalScoreThem}`
-      : null;
+    const result = getReportResult(game);
 
     const stats = [
       { label: 'PTS', value: game.points },
@@ -71,10 +92,10 @@ export const ReportCardCanvas = forwardRef<HTMLDivElement, ReportCardCanvasProps
     ];
 
     const s = {
-      muted: '#64748b' as const,
-      dim: '#475569' as const,
-      bright: '#f8fafc' as const,
-      sub: '#94a3b8' as const,
+      muted: courtsideReport.muted,
+      dim: courtsideReport.muted,
+      bright: courtsideReport.text,
+      sub: courtsideReport.muted,
     };
 
     // Scale factors for Instagram readability (post is more compact)
@@ -86,8 +107,8 @@ export const ReportCardCanvas = forwardRef<HTMLDivElement, ReportCardCanvasProps
         style={{
           width: CANVAS_W,
           height: CANVAS_H,
-          fontFamily: "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-          background: 'linear-gradient(180deg, #070b16 0%, #0a0f1e 25%, #0d1424 50%, #0a0f1e 75%, #070b16 100%)',
+          fontFamily: courtsideReport.font,
+          background: 'linear-gradient(150deg, #17253a, #10141b 80%)',
           position: 'relative',
           overflow: 'hidden',
           boxSizing: 'border-box',
@@ -109,8 +130,8 @@ export const ReportCardCanvas = forwardRef<HTMLDivElement, ReportCardCanvasProps
           pointerEvents: 'none',
         }} />
         <div style={{
-          position: 'absolute', top: 0, left: 0, right: 0, height: 4,
-          background: `linear-gradient(90deg, transparent 10%, ${color}50 50%, transparent 90%)`,
+          position: 'absolute', top: 0, left: 0, right: 0, height: 10,
+          background: courtsideReport.accent,
         }} />
         <div style={{
           position: 'absolute', top: 0, bottom: 0, left: SAFE.left, width: 1,
@@ -120,6 +141,13 @@ export const ReportCardCanvas = forwardRef<HTMLDivElement, ReportCardCanvasProps
           position: 'absolute', top: 0, bottom: 0, right: SAFE.right, width: 1,
           background: 'linear-gradient(180deg, transparent, rgba(100,116,139,0.08) 30%, rgba(100,116,139,0.08) 70%, transparent)',
         }} />
+
+        {sampleGame && (
+          <div data-canvas-text="sample-label" style={{
+            position: 'absolute', top: 16, left: SAFE.left, color: courtsideReport.accent,
+            fontSize: 19, fontWeight: 800, letterSpacing: '0.08em',
+          }}>{FICTIONAL_GAME_LABEL}</div>
+        )}
 
         {/* ── Instagram Safe Zone Overlay (debug/preview only) ── */}
         {showSafeZones && (
@@ -254,13 +282,13 @@ export const ReportCardCanvas = forwardRef<HTMLDivElement, ReportCardCanvasProps
                 data-canvas-text="result-badge"
                 data-result-win={game.isWin ? 'true' : 'false'}
                 style={{
-                  color: game.isWin ? '#4ade80' : '#f87171',
+                  color: result.color,
                   fontWeight: 800, fontSize: 18 * sf,
-                  background: game.isWin ? 'rgba(74,222,128,0.08)' : 'rgba(248,113,113,0.08)',
-                  border: `1px solid ${game.isWin ? 'rgba(74,222,128,0.2)' : 'rgba(248,113,113,0.2)'}`,
+                  background: result.color + '14',
+                  border: '1px solid ' + result.color + '33',
                   borderRadius: 8, padding: '4px 16px',
                 }}
-              >{game.isWin ? 'WIN' : 'LOSS'}{scoreDisplay ? ` ${scoreDisplay}` : ''}</span>
+              >{result.text}</span>
             </div>
             <div
               data-canvas-text="game-date"
@@ -323,15 +351,15 @@ export const ReportCardCanvas = forwardRef<HTMLDivElement, ReportCardCanvasProps
             }}>
               {stats.map((st) => (
                 <div key={st.label} data-canvas-stat={st.label} style={{
-                  background: 'rgba(15,23,42,0.8)',
-                  border: '1px solid rgba(100,116,139,0.12)',
+                  background: st.label === 'PTS' ? courtsideReport.accent : courtsideReport.surface,
+                  border: '1px solid ' + courtsideReport.border,
                   borderLeft: `4px solid ${color}`,
                   borderRadius: 16, padding: `${20 * sf}px ${20 * sf}px ${18 * sf}px`,
                   textAlign: 'left',
                   position: 'relative',
                 }}>
-                  <div data-canvas-text={`stat-label-${st.label}`} style={{ fontSize: 25 * sf, fontWeight: 800, color, letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: 4, whiteSpace: 'nowrap' }}>{st.label}</div>
-                  <div data-canvas-text={`stat-value-${st.label}`} style={{ fontSize: 67 * sf, fontWeight: 900, color: s.bright, lineHeight: 1, whiteSpace: 'nowrap' }}>{st.value}</div>
+                  <div data-canvas-text={`stat-label-${st.label}`} style={{ fontSize: 25 * sf, fontWeight: 800, color: st.label === 'PTS' ? courtsideReport.onAccent : courtsideReport.muted, letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: 4, whiteSpace: 'nowrap' }}>{st.label}</div>
+                  <div data-canvas-text={`stat-value-${st.label}`} style={{ fontSize: 67 * sf, fontWeight: 900, color: st.label === 'PTS' ? courtsideReport.onAccent : s.bright, lineHeight: 1, whiteSpace: 'nowrap' }}>{st.value}</div>
                 </div>
               ))}
             </div>
@@ -347,8 +375,8 @@ export const ReportCardCanvas = forwardRef<HTMLDivElement, ReportCardCanvasProps
                 { label: 'FT', made: game.ftMade, att: game.ftAttempted },
               ].map((sh) => (
                 <div key={sh.label} data-canvas-shooting={sh.label} style={{
-                  flex: 1, background: 'rgba(15,23,42,0.5)',
-                  border: '1px solid rgba(100,116,139,0.1)',
+                  flex: 1, background: courtsideReport.surface,
+                  border: '1px solid ' + courtsideReport.border,
                   borderRadius: 12, padding: `${14 * sf}px ${12 * sf}px`,
                   textAlign: 'center',
                 }}>
@@ -381,14 +409,16 @@ export const ReportCardCanvas = forwardRef<HTMLDivElement, ReportCardCanvasProps
                 ))}
               </div>
             )}
-            <div data-canvas-xp="true" style={{
-              background: 'linear-gradient(135deg, rgba(255,107,0,0.18), rgba(255,165,0,0.08))',
-              border: '1px solid rgba(255,107,0,0.3)',
-              borderRadius: 50, padding: isPost ? '8px 32px' : '12px 44px',
-              color: '#ff8c3a', fontSize: 22 * sf, fontWeight: 900,
-              boxShadow: '0 0 40px rgba(255,107,0,0.12)',
-              letterSpacing: '0.02em',
-            }}>⚡ +{xpEarned} XP Earned</div>
+            {!sampleGame && (
+              <div data-canvas-xp="true" style={{
+                background: 'linear-gradient(135deg, rgba(255,107,0,0.18), rgba(255,165,0,0.08))',
+                border: '1px solid rgba(255,107,0,0.3)',
+                borderRadius: 50, padding: isPost ? '8px 32px' : '12px 44px',
+                color: '#ff8c3a', fontSize: 22 * sf, fontWeight: 900,
+                boxShadow: '0 0 40px rgba(255,107,0,0.12)',
+                letterSpacing: '0.02em',
+              }}>⚡ +{xpEarned} XP Earned</div>
+            )}
           </div>
 
           {/* ═══ FOOTER: Branding + QR ═══ */}

@@ -14,7 +14,7 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
+        sans: ['Helvetica Neue', 'Arial', 'sans-serif'],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -91,8 +91,8 @@ export default {
           to: { opacity: "1", transform: "translateX(0)" },
         },
         "pulse-glow": {
-          "0%, 100%": { boxShadow: "0 0 20px hsl(24 100% 50% / 0.2)" },
-          "50%": { boxShadow: "0 0 40px hsl(24 100% 50% / 0.4)" },
+          "0%, 100%": { boxShadow: "0 0 18px hsl(var(--primary) / 0.14)" },
+          "50%": { boxShadow: "0 0 28px hsl(var(--primary) / 0.26)" },
         },
         "stat-pop": {
           "0%": { transform: "scale(0.5)", opacity: "0" },

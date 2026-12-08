@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#10141b" />
     <!-- Cache control to ensure fresh content -->
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
@@ -34,9 +35,9 @@
 
   <body>
     <!-- Pre-hydration loading shell: dark bg prevents white flash on iOS native -->
-    <div id="prehydration-shell" style="position:fixed;inset:0;z-index:9999;background:#141a23;display:flex;align-items:center;justify-content:center;flex-direction:column;">
+    <div id="prehydration-shell" style="position:fixed;inset:0;z-index:9999;background:#10141b;display:flex;align-items:center;justify-content:center;flex-direction:column;">
       <div style="font-size:64px;animation:hjbounce 1s infinite;">🏀</div>
-      <div id="shell-msg" style="color:#888;font-size:14px;font-family:system-ui;margin-top:16px;transition:opacity 0.3s ease;"></div>
+      <div id="shell-msg" style="color:#abb7c8;font-size:14px;font-family:system-ui;margin-top:16px;transition:opacity 0.3s ease;"></div>
       <style>@keyframes hjbounce{0%,100%{transform:translateY(-25%);animation-timing-function:cubic-bezier(0.8,0,1,1)}50%{transform:translateY(0);animation-timing-function:cubic-bezier(0,0,0.2,1)}}</style>
       <script>
         (function(){

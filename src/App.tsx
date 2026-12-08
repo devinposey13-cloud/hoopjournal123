@@ -1,10 +1,8 @@
 import { useEffect } from "react";
 import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { ThemeProvider } from "next-themes";
+import { Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/hooks/useAuth";
 import { ProfileProvider } from "@/components/profile/ProfileProvider";
 import { PlanContext, usePlanState } from "@/hooks/usePlanState";
@@ -36,7 +34,6 @@ import EULA from "./pages/EULA";
 import ClaimCard from "./pages/ClaimCard";
 import DeleteAccount from "./pages/DeleteAccount";
 import { AppleAuthDebugOverlay } from "./components/settings/AppleAuthDebugOverlay";
-import { ScrollToTop } from "./components/ScrollToTop";
 
 const queryClient = new QueryClient();
 
@@ -56,7 +53,7 @@ function OAuthErrorHandler() {
       window.history.replaceState({}, '', url.toString());
     }
   }, []);
-  
+
   return null;
 }
 
@@ -72,7 +69,7 @@ function RuntimeLogger() {
       initAppleAuth();
     });
   }, []);
-  
+
   return null;
 }
 
@@ -84,58 +81,52 @@ function PlanProvider({ children }: { children: React.ReactNode }) {
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
-      <AuthProvider>
-        <PlanProvider>
-          <ProfileProvider>
-            <TooltipProvider>
-              <OfflineIndicator />
-              <Toaster />
-              <Sonner />
-              <OAuthErrorHandler />
-              <RuntimeLogger />
-              <AppleAuthDebugOverlay />
-              <BrowserRouter>
-                <ScrollToTop />
-                <GlobalPaywall />
-                
-                <Routes>
-                  <Route path="/auth/callback" element={<OAuthCallback />} />
-                  
-                  <Route path="/" element={<Index />} />
-                  <Route path="/log" element={<Log />} />
-                  <Route path="/log/:subTab" element={<Log />} />
-                  <Route path="/progress" element={<Progress />} />
-                  <Route path="/progress/:subTab" element={<Progress />} />
-                  <Route path="/profile" element={<Profile />} />
-                  <Route path="/pricing" element={<Pricing />} />
-                  <Route path="/billing" element={<Billing />} />
-                  <Route path="/settings/billing" element={<Billing />} />
-                  <Route path="/upgrade" element={<Upgrade />} />
-                  <Route path="/onboarding/finish" element={<OnboardingFinish />} />
-                  <Route path="/onboarding/pricing-preview" element={<OnboardingFinish />} />
-                  <Route path="/rewards" element={<Rewards />} />
-                  <Route path="/ring-of-honor" element={<RingOfHonor />} />
-                  <Route path="/game/:id" element={<GameDetail />} />
-                  <Route path="/notifications" element={<Notifications />} />
-                  <Route path="/game/scheduled/:scheduledId" element={<GameDetail />} />
-                  <Route path="/reset-password" element={<ResetPassword />} />
-                  <Route path="/parent/:token" element={<ParentDashboard />} />
-                  <Route path="/privacy" element={<PrivacyPolicy />} />
-                  <Route path="/terms" element={<TermsOfService />} />
-                  <Route path="/eula" element={<EULA />} />
-                  <Route path="/claim" element={<ClaimCard />} />
-                  <Route path="/delete-account" element={<DeleteAccount />} />
-                  <Route path="/:username" element={<PublicProfile />} />
-                  {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-                  <Route path="*" element={<NotFound />} />
-                </Routes>
-              </BrowserRouter>
-            </TooltipProvider>
-          </ProfileProvider>
-        </PlanProvider>
-      </AuthProvider>
-    </ThemeProvider>
+    <AuthProvider>
+      <PlanProvider>
+        <ProfileProvider>
+          <TooltipProvider>
+            <OfflineIndicator />
+            <Toaster />
+            <OAuthErrorHandler />
+            <RuntimeLogger />
+            <AppleAuthDebugOverlay />
+            <GlobalPaywall />
+
+            <Routes>
+              <Route path="/auth/callback" element={<OAuthCallback />} />
+
+              <Route path="/" element={<Index />} />
+              <Route path="/log" element={<Log />} />
+              <Route path="/log/:subTab" element={<Log />} />
+              <Route path="/progress" element={<Progress />} />
+              <Route path="/progress/:subTab" element={<Progress />} />
+              <Route path="/profile" element={<Profile />} />
+              <Route path="/pricing" element={<Pricing />} />
+              <Route path="/billing" element={<Billing />} />
+              <Route path="/settings/billing" element={<Billing />} />
+              <Route path="/upgrade" element={<Upgrade />} />
+              <Route path="/onboarding/finish" element={<OnboardingFinish />} />
+              <Route path="/onboarding/pricing-preview" element={<OnboardingFinish />} />
+              <Route path="/rewards" element={<Rewards />} />
+              <Route path="/ring-of-honor" element={<RingOfHonor />} />
+              <Route path="/game/:id" element={<GameDetail />} />
+              <Route path="/notifications" element={<Notifications />} />
+              <Route path="/game/scheduled/:scheduledId" element={<GameDetail />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
+              <Route path="/parent/:token" element={<ParentDashboard />} />
+              <Route path="/privacy" element={<PrivacyPolicy />} />
+              <Route path="/terms" element={<TermsOfService />} />
+              <Route path="/eula" element={<EULA />} />
+              <Route path="/claim" element={<ClaimCard />} />
+              <Route path="/delete-account" element={<DeleteAccount />} />
+              <Route path="/:username" element={<PublicProfile />} />
+              {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </TooltipProvider>
+        </ProfileProvider>
+      </PlanProvider>
+    </AuthProvider>
   </QueryClientProvider>
 );
 

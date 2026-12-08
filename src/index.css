@@ -2,128 +2,131 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
-
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 220 20% 10%;
-
-    --card: 0 0% 98%;
-    --card-foreground: 220 20% 10%;
-
-    --popover: 0 0% 100%;
-    --popover-foreground: 220 20% 10%;
-
-    --primary: 24 100% 50%;
-    --primary-foreground: 0 0% 100%;
-
-    --secondary: 220 15% 92%;
-    --secondary-foreground: 220 20% 10%;
-
-    --muted: 220 15% 95%;
-    --muted-foreground: 220 10% 40%;
-
-    --accent: 24 100% 50%;
-    --accent-foreground: 0 0% 100%;
-
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 98%;
-
-    --border: 220 15% 85%;
-    --input: 220 15% 90%;
-    --ring: 24 100% 50%;
-
-    --radius: 0.75rem;
-
-    --chart-1: 24 100% 50%;
-    --chart-2: 200 80% 50%;
-    --chart-3: 150 70% 45%;
-    --chart-4: 280 70% 55%;
-    --chart-5: 45 90% 55%;
-
-    /* Custom tokens */
-    --gradient-primary: linear-gradient(135deg, hsl(24 100% 50%) 0%, hsl(35 100% 55%) 100%);
-    --gradient-card: linear-gradient(180deg, hsl(0 0% 98%) 0%, hsl(220 15% 96%) 100%);
-    --gradient-stat: linear-gradient(135deg, hsl(0 0% 99%) 0%, hsl(220 15% 96%) 100%);
-    --shadow-glow: 0 0 40px hsl(24 100% 50% / 0.15);
-    --shadow-card: 0 4px 20px hsl(0 0% 0% / 0.08);
-    --shadow-stat-glow: 0 0 15px hsl(24 100% 50% / 0.15);
-    --shadow-stat-glow-hover: 0 0 25px hsl(24 100% 50% / 0.25);
-
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 220 20% 10%;
-    --sidebar-primary: 24 100% 50%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 15% 92%;
-    --sidebar-accent-foreground: 220 20% 10%;
-    --sidebar-border: 220 15% 85%;
-    --sidebar-ring: 24 100% 50%;
+    --background: 216.0 26.3% 96.3%;
+    --foreground: 217.5 35.3% 13.3%;
+    --card: 0.0 0.0% 100.0%;
+    --card-foreground: 217.5 35.3% 13.3%;
+    --popover: 0.0 0.0% 100.0%;
+    --popover-foreground: 217.5 35.3% 13.3%;
+    --primary: 11.2 61.2% 39.4%;
+    --primary-foreground: 0.0 0.0% 100.0%;
+    --secondary: 216.9 35.1% 92.7%;
+    --secondary-foreground: 217.5 35.3% 13.3%;
+    --muted: 213.3 33.3% 94.7%;
+    --muted-foreground: 216.9 19.4% 39.4%;
+    --accent: 216.0 50.0% 92.2%;
+    --accent-foreground: 217.5 35.3% 13.3%;
+    --destructive: 354.3 60.2% 41.4%;
+    --destructive-foreground: 0.0 0.0% 100.0%;
+    --border: 213.9 28.4% 84.1%;
+    --input: 213.9 28.4% 84.1%;
+    --ring: 215.3 52.2% 40.2%;
+    --sidebar-background: 0.0 0.0% 100.0%;
+    --sidebar-foreground: 217.5 35.3% 13.3%;
+    --sidebar-primary: 11.2 61.2% 39.4%;
+    --sidebar-primary-foreground: 0.0 0.0% 100.0%;
+    --sidebar-accent: 216.0 50.0% 92.2%;
+    --sidebar-accent-foreground: 217.5 35.3% 13.3%;
+    --sidebar-border: 213.9 28.4% 84.1%;
+    --sidebar-ring: 215.3 52.2% 40.2%;
+    --recessed: 213.3 33.3% 94.7%;
+    --chart-1: 11.2 61.2% 39.4%;
+    --chart-2: 215.3 52.2% 40.2%;
+    --chart-3: 157.9 55.3% 29.8%;
+    --chart-4: 270.0 33.1% 47.5%;
+    --chart-5: 40.0 66.7% 31.8%;
+    --radius: 0.875rem;
+    --gradient-primary: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary) / 0.85));
+    --gradient-card: linear-gradient(155deg, hsl(var(--card)), hsl(var(--recessed)));
+    --gradient-stat: var(--gradient-card);
+    --shadow-card: 0 6px 18px hsl(220 35% 8% / 0.08);
+    --shadow-glow: 0 0 22px hsl(var(--primary) / 0.14);
+    --shadow-stat-glow: 0 0 12px hsl(var(--primary) / 0.16);
+    --shadow-stat-glow-hover: 0 0 18px hsl(var(--primary) / 0.24);
   }
 
   .dark {
-    --background: 220 20% 10%;
-    --foreground: 0 0% 98%;
-
-    --card: 220 18% 13%;
-    --card-foreground: 0 0% 98%;
-
-    --popover: 220 18% 13%;
-    --popover-foreground: 0 0% 98%;
-
-    --primary: 24 100% 50%;
-    --primary-foreground: 0 0% 100%;
-
-    --secondary: 220 15% 18%;
-    --secondary-foreground: 0 0% 98%;
-
-    --muted: 220 15% 20%;
-    --muted-foreground: 220 10% 60%;
-
-    --accent: 24 100% 50%;
-    --accent-foreground: 0 0% 100%;
-
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 98%;
-
-    --border: 220 15% 20%;
-    --input: 220 15% 18%;
-    --ring: 24 100% 50%;
-
-    --chart-1: 24 100% 50%;
-    --chart-2: 200 80% 50%;
-    --chart-3: 150 70% 45%;
-    --chart-4: 280 70% 55%;
-    --chart-5: 45 90% 55%;
-
-    /* Custom tokens */
-    --gradient-primary: linear-gradient(135deg, hsl(24 100% 50%) 0%, hsl(35 100% 55%) 100%);
-    --gradient-card: linear-gradient(180deg, hsl(220 18% 15%) 0%, hsl(220 18% 11%) 100%);
-    --gradient-stat: linear-gradient(135deg, hsl(220 18% 16%) 0%, hsl(220 18% 12%) 100%);
-    --shadow-stat-glow: 0 0 15px hsl(24 100% 50% / 0.2);
-    --shadow-stat-glow-hover: 0 0 25px hsl(24 100% 50% / 0.35);
-    --shadow-glow: 0 0 40px hsl(24 100% 50% / 0.15);
-    --shadow-card: 0 4px 20px hsl(0 0% 0% / 0.3);
-
-    --sidebar-background: 220 18% 11%;
-    --sidebar-foreground: 0 0% 98%;
-    --sidebar-primary: 24 100% 50%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 15% 18%;
-    --sidebar-accent-foreground: 0 0% 98%;
-    --sidebar-border: 220 15% 20%;
-    --sidebar-ring: 24 100% 50%;
+    --background: 218.2 25.6% 8.4%;
+    --foreground: 225.0 25.0% 96.9%;
+    --card: 216.7 27.3% 12.9%;
+    --card-foreground: 225.0 25.0% 96.9%;
+    --popover: 217.5 27.3% 17.3%;
+    --popover-foreground: 225.0 25.0% 96.9%;
+    --primary: 12.7 100.0% 68.4%;
+    --primary-foreground: 22.5 32.0% 9.8%;
+    --secondary: 217.5 27.3% 17.3%;
+    --secondary-foreground: 225.0 25.0% 96.9%;
+    --muted: 215.5 28.2% 15.3%;
+    --muted-foreground: 215.2 20.9% 72.7%;
+    --accent: 215.3 29.3% 22.7%;
+    --accent-foreground: 225.0 25.0% 96.9%;
+    --destructive: 5.6 100.0% 78.8%;
+    --destructive-foreground: 6.4 38.9% 14.1%;
+    --border: 216.4 21.9% 25.1%;
+    --input: 216.4 21.9% 25.1%;
+    --ring: 216.8 100.0% 85.3%;
+    --sidebar-background: 216.7 27.3% 12.9%;
+    --sidebar-foreground: 225.0 25.0% 96.9%;
+    --sidebar-primary: 12.7 100.0% 68.4%;
+    --sidebar-primary-foreground: 22.5 32.0% 9.8%;
+    --sidebar-accent: 215.3 29.3% 22.7%;
+    --sidebar-accent-foreground: 225.0 25.0% 96.9%;
+    --sidebar-border: 216.4 21.9% 25.1%;
+    --sidebar-ring: 216.8 100.0% 85.3%;
+    --recessed: 217.5 30.8% 10.2%;
+    --chart-1: 12.7 100.0% 68.4%;
+    --chart-2: 218.1 56.8% 78.2%;
+    --chart-3: 154.1 54.4% 70.8%;
+    --chart-4: 266.7 57.4% 81.6%;
+    --chart-5: 40.0 81.4% 72.5%;
+    --shadow-card: 0 8px 24px hsl(220 40% 3% / 0.24);
   }
-}
 
-@layer base {
   * {
     @apply border-border;
   }
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-family: 'Inter', sans-serif;
+  }
+
+  h1, h2 {
+    letter-spacing: -0.04em;
+  }
+}
+
+@layer components {
+  .courtside-hero {
+    isolation: isolate;
+    color: #f5f6f9;
+    border: 1px solid #364256;
+    border-radius: 1.25rem;
+    background:
+      linear-gradient(90deg, #0d1520 2%, #0d1520ee 26%, #0d152077 58%, #0d152008),
+      url('./assets/courtside.webp') 65% 66% / cover no-repeat #111824;
+  }
+
+  .courtside-hero h1 {
+    color: #f5f6f9;
+  }
+
+  .courtside-hero .courtside-highlight {
+    color: #ff805e;
+  }
+
+  .courtside-hero .courtside-description {
+    color: #c4d0e0;
+  }
+
+  .courtside-sign-in {
+    @apply rounded-[1.125rem] border border-border bg-card p-4 shadow-card sm:p-6;
+  }
+
+  .courtside-nav {
+    background-color: hsl(var(--card) / 0.96);
+    box-shadow: var(--shadow-card);
   }
 }
 
@@ -156,7 +159,7 @@
   }
 
   .stat-card {
-    @apply gradient-stat rounded-xl p-4 shadow-card border border-border/50 transition-all duration-300;
+    @apply gradient-stat rounded-xl p-4 shadow-card border border-border transition-all duration-300;
   }
 
   .stat-card:hover {
@@ -190,10 +193,6 @@
   .journal-page > * {
     position: relative;
     z-index: 1;
-  }
-
-  .journal-page h1 {
-    color: hsl(var(--foreground));
   }
 
   .journal-page p {
@@ -252,15 +251,4 @@
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
-}
-
-/* Global background watermark logo */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background: url('/watermark-logo-v3.png') center center / 60% no-repeat;
-  opacity: 0.04;
 }

@@ -82,7 +82,7 @@ export function BottomNavigation({
 
   return (
     <>
-      <nav className="fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-lg border-t border-border safe-area-bottom">
+      <nav className="fixed bottom-0 left-0 right-0 z-50 courtside-nav backdrop-blur-lg border-t border-border safe-area-bottom">
         <div className="flex items-center justify-around h-16 max-w-lg mx-auto px-2">
           {primaryTabs.map((tab) => {
             const isActive = displayActiveTab === tab.id;
@@ -90,6 +90,8 @@ export function BottomNavigation({
               <button
                 key={tab.id}
                 onClick={() => handleTabClick(tab)}
+                aria-label={tab.label}
+                aria-current={isActive ? 'page' : undefined}
                 className={cn(
                   'flex flex-col items-center justify-center flex-1 h-full gap-1 transition-colors',
                   isActive

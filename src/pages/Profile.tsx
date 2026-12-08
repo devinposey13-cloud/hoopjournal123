@@ -106,6 +106,8 @@ export default function Profile() {
       setUsernameError('');
     } else if (cleaned.length < 3) {
       setUsernameError('Username must be at least 3 characters');
+    } else if (cleaned === 'demo') {
+      setUsernameError('This username is reserved for the sample game');
     } else if (cleaned.length > 20) {
       setUsernameError('Username must be 20 characters or less');
     } else {
@@ -114,6 +116,7 @@ export default function Profile() {
   };
 
   const checkUsernameAvailable = async (usernameToCheck: string): Promise<boolean> => {
+    if (usernameToCheck === 'demo') return false;
     const { data } = await supabase
       .from('player_settings')
       .select('username')

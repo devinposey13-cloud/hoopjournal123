@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -306,6 +307,8 @@ export function AuthForm() {
     setUsername(cleaned);
     if (cleaned.length < 3) {
       setUsernameError('Username must be at least 3 characters');
+    } else if (cleaned === 'demo') {
+      setUsernameError('This username is reserved for the sample game');
     } else if (cleaned.length > 20) {
       setUsernameError('Username must be 20 characters or less');
     } else {
@@ -314,6 +317,7 @@ export function AuthForm() {
   };
 
   const checkUsernameAvailable = async (usernameToCheck: string): Promise<boolean> => {
+    if (usernameToCheck === 'demo') return false;
     const { data } = await (supabase as any)
       .from('player_settings')
       .select('username')
@@ -414,19 +418,25 @@ export function AuthForm() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <div className="w-full max-w-md">
-        <div className="stat-card">
-          {/* Header */}
-          <div className="text-center mb-6">
-            <div className="w-16 h-16 rounded-2xl overflow-hidden mx-auto mb-4 shadow-glow">
-              <img src={hoopJournalLogo} alt="Hoop Journal" className="w-full h-full object-cover" />
-            </div>
-            <h1 className="font-bold text-foreground text-4xl">Hoop Journal™</h1>
-            <p className="text-muted-foreground mt-2 text-lg leading-snug">
-              Track your game. Improve every day.
-            </p>
+    <main className="min-h-screen bg-background px-3 py-4 sm:px-6 sm:py-8">
+      <div className="mx-auto grid max-w-6xl items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(22rem,1fr)] lg:gap-6">
+        <section className="courtside-hero flex min-h-72 flex-col justify-center px-5 py-8 sm:px-10 lg:sticky lg:top-8 lg:min-h-[36rem]">
+          <div className="mb-5 flex items-center gap-2.5 sm:mb-8">
+            <img src={hoopJournalLogo} alt="" className="h-10 w-10 rounded-lg sm:h-12 sm:w-12" />
+            <span className="text-lg font-extrabold tracking-tight">Hoop Journal™</span>
           </div>
+          <h1 className="max-w-[12ch] text-[clamp(2.45rem,6vw,5rem)] font-black leading-none tracking-[-0.07em]">
+            Run the game.<br /><span className="courtside-highlight">Own the recap.</span>
+          </h1>
+          <p className="courtside-description mt-4 max-w-xs text-base">
+            Track live basketball stats and give every game a shareable recap.
+          </p>
+          <Button asChild size="lg" className="mt-5 self-start bg-[#ff805e] px-4 text-[#211711] hover:bg-[#ffa084]">
+            <Link to="/demo">Try a Sample Game</Link>
+          </Button>
+        </section>
+        <section className="courtside-sign-in w-full" aria-label="Sign in to Hoop Journal">
+          <h2 className="mb-5 text-2xl font-extrabold text-foreground">Welcome to Hoop Journal</h2>
 
           {/* Primary actions: Apple → Google → Guest */}
           <div className="space-y-3">
@@ -646,8 +656,8 @@ export function AuthForm() {
             open={showClaimCard}
             onOpenChange={setShowClaimCard}
           />
-        </div>
+        </section>
       </div>
-    </div>
+    </main>
   );
 }

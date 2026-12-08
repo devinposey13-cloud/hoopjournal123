@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback, useMemo } from 'react';
+import { useRef, useState, useCallback, useMemo, useEffect } from 'react';
 import appStoreBadge from '@/assets/app-store-badge.svg';
 import html2canvas from 'html2canvas';
 import { Share2, Copy, Check, HelpCircle, Eye, EyeOff } from 'lucide-react';
@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import type { GameStats } from '@/types/basketball';
-import { ReportCardCanvas, type ExportFormat } from '@/components/report-card/ReportCardCanvas';
+import { ReportCardCanvas, FICTIONAL_GAME_LABEL, courtsideReport, getReportResult, type ExportFormat } from '@/components/report-card/ReportCardCanvas';
 import { SocialPreview } from '@/components/report-card/SocialPreview';
 import { getGameGradeData } from '@/utils/gameGrading';
 
@@ -18,6 +18,7 @@ interface GameReportCardProps {
   playerTeam: string;
   avatarUrl?: string;
   allGames?: GameStats[];
+  sampleGame?: boolean;
 }
 
 const FORMATS = {
@@ -25,25 +26,36 @@ const FORMATS = {
   post: { w: 1080, h: 1350 },
 } as const;
 
-const FONT = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+const FONT = courtsideReport.font;
 
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-export function GameReportCard({ open, onOpenChange, game, playerName, playerTeam, avatarUrl, allGames }: GameReportCardProps) {
-  const previewRef = useRef<HTMLDivElement>(null);
+export function GameReportCard({ open, onOpenChange, game, playerName, playerTeam, avatarUrl, allGames, sampleGame = false }: GameReportCardProps) {
+  const previewFrame = useRef<HTMLDivElement>(null);
+  const [previewWidth, setPreviewWidth] = useState(340);
+  useEffect(() => {
+    const frame = previewFrame.current;
+    if (!open || !frame) return;
+    const measure = () => setPreviewWidth(frame.clientWidth);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [open]);
   const exportRef = useRef<HTMLDivElement>(null);
   const [exporting, setExporting] = useState(false);
   const [copied, setCopied] = useState(false);
   const [platform, setPlatform] = useState<'instagram' | 'twitter' | 'imessage'>('instagram');
-  const [exportFormat, setExportFormat] = useState<ExportFormat>('story');
+  const [exportFormat, setExportFormat] = useState<ExportFormat>(sampleGame ? 'post' : 'story');
   const [showSafeZones, setShowSafeZones] = useState(false);
   const [showIOSHelp, setShowIOSHelp] = useState(false);
 
   const { w: CANVAS_W, h: CANVAS_H } = FORMATS[exportFormat];
 
   const fileName = useMemo(() =>
-    `hoop-journal-game-card-vs-${game.opponent.replace(/\s+/g, '-').toLowerCase()}.png`,
-    [game.opponent]
+    `hoop-journal-${sampleGame ? 'sample-' : ''}game-card-vs-${game.opponent.replace(/\s+/g, '-').toLowerCase()}.png`,
+    [game.opponent, sampleGame]
   );
 
   const gradeData = useMemo(() => getGameGradeData(game), [game]);
@@ -132,7 +144,7 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
 
       const rawCanvas = await html2canvas(container, {
         scale: 2,
-        backgroundColor: '#070b16',
+        backgroundColor: courtsideReport.background,
         useCORS: true,
         width: W,
         height: H,
@@ -151,7 +163,7 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
       const ctx = out.getContext('2d');
       if (!ctx) return null;
 
-      ctx.fillStyle = '#070b16';
+      ctx.fillStyle = courtsideReport.background;
       ctx.fillRect(0, 0, W, H);
       ctx.drawImage(rawCanvas, 0, 0, rawCanvas.width, rawCanvas.height, 0, 0, W, H);
 
@@ -201,7 +213,7 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
         ctx.font = `800 ${Math.round(18 * sf)}px ${FONT}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#475569';
+        ctx.fillStyle = courtsideReport.muted;
         ctx.letterSpacing = `${18 * sf * 0.4}px`;
         ctx.fillText('HOOP JOURNAL GAME GRADE', gradeLabelPos.cx, gradeLabelPos.cy);
         ctx.restore();
@@ -264,18 +276,15 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
       // ── 7. Redraw result badge ──
       const resultPos = textPositions.get('result-badge');
       if (resultPos) {
-        const isWin = game.isWin;
-        const scoreDisplay = game.finalScoreUs !== undefined && game.finalScoreThem !== undefined
-          ? `${game.finalScoreUs} – ${game.finalScoreThem}` : null;
-        const resultText = `${isWin ? 'WIN' : 'LOSS'}${scoreDisplay ? ` ${scoreDisplay}` : ''}`;
+        const result = getReportResult(game);
 
         // Draw pill bg
         ctx.save();
         ctx.beginPath();
         ctx.roundRect(resultPos.x, resultPos.y, resultPos.w, resultPos.h, 8);
-        ctx.fillStyle = isWin ? 'rgba(74,222,128,0.08)' : 'rgba(248,113,113,0.08)';
+        ctx.fillStyle = result.color + '14';
         ctx.fill();
-        ctx.strokeStyle = isWin ? 'rgba(74,222,128,0.2)' : 'rgba(248,113,113,0.2)';
+        ctx.strokeStyle = result.color + '33';
         ctx.lineWidth = 1;
         ctx.stroke();
         ctx.restore();
@@ -284,8 +293,8 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
         ctx.font = `800 ${Math.round(18 * sf)}px ${FONT}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = isWin ? '#4ade80' : '#f87171';
-        ctx.fillText(resultText, resultPos.cx, resultPos.cy);
+        ctx.fillStyle = result.color;
+        ctx.fillText(result.text, resultPos.cx, resultPos.cy);
         ctx.restore();
       }
 
@@ -297,7 +306,7 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
         ctx.font = `500 ${Math.round(15 * sf)}px ${FONT}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#475569';
+        ctx.fillStyle = courtsideReport.muted;
         ctx.fillText(dateText, datePos.cx, datePos.cy);
         ctx.restore();
       }
@@ -311,7 +320,7 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
           ctx.font = `800 ${Math.round(13 * sf)}px ${FONT}`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillStyle = '#475569';
+          ctx.fillStyle = courtsideReport.muted;
           ctx.fillText(text, p.cx, p.cy);
           ctx.restore();
         }
@@ -383,7 +392,7 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
           ctx.font = `800 ${Math.round(25 * sf)}px ${FONT}`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillStyle = gradeData.color;
+          ctx.fillStyle = label === 'PTS' ? courtsideReport.onAccent : courtsideReport.muted;
           ctx.fillText(label, lp.cx, lp.cy);
           ctx.restore();
         }
@@ -392,7 +401,7 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
           ctx.font = `900 ${Math.round(67 * sf)}px ${FONT}`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillStyle = '#f8fafc';
+          ctx.fillStyle = label === 'PTS' ? courtsideReport.onAccent : courtsideReport.text;
           ctx.fillText(String(statValues[i]), vp.cx, vp.cy);
           ctx.restore();
         }
@@ -490,7 +499,7 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
         ctx.fillText('Hoop Journal', footerBrandPos.x, footerBrandPos.y);
         // Subtitle line
         ctx.font = `500 ${isPost ? 13 : 18}px ${FONT}`;
-        ctx.fillStyle = '#475569';
+        ctx.fillStyle = courtsideReport.muted;
         ctx.fillText('Track Your Game. Improve Every Day.', footerBrandPos.x, footerBrandPos.y + (isPost ? 24 : 34));
         ctx.restore();
       }
@@ -501,7 +510,7 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
         ctx.font = `700 ${isPost ? 8 : 10}px ${FONT}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#475569';
+        ctx.fillStyle = courtsideReport.muted;
         ctx.fillText('SCAN TO TRACK', footerScanPos.cx, footerScanPos.cy);
         ctx.restore();
       }
@@ -525,6 +534,15 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
         } catch { /* badge load failed, skip */ }
       }
 
+      const sampleLabel = textPositions.get('sample-label');
+      if (sampleLabel) {
+        ctx.font = `800 19px ${FONT}`;
+        ctx.fillStyle = courtsideReport.accent;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(FICTIONAL_GAME_LABEL, sampleLabel.x, sampleLabel.cy);
+      }
+
       return new Promise((resolve) => out.toBlob((blob) => resolve(blob ?? null), 'image/png'));
     } catch (err) {
       console.error('[ReportCard] Export failed:', err);
@@ -539,7 +557,7 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
       if (!blob) throw new Error('Failed to generate image');
       const file = new File([blob], fileName, { type: 'image/png' });
 
-      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+      if (!sampleGame && navigator.share && navigator.canShare?.({ files: [file] })) {
         toast('🏀 Game card ready!', {
           description: isIOS()
             ? 'Tap "Save Image" in the share menu to save to Photos.'
@@ -558,10 +576,12 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
       const a = document.createElement('a');
       a.href = url;
       a.download = fileName;
+      document.body.append(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
 
-      if (isIOS()) {
+      if (!sampleGame && isIOS()) {
         toast('📱 Card ready to save', {
           description: 'Tap the Share icon, then choose "Save to Photos".',
           duration: 6000,
@@ -596,7 +616,7 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
 
   // Preview scale to fit in dialog
   const previewMaxW = 340;
-  const previewScale = previewMaxW / CANVAS_W;
+  const previewScale = previewWidth / CANVAS_W;
 
   return (
     <>
@@ -624,17 +644,18 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
             allGames={allGames}
             exportFormat={exportFormat}
             showSafeZones={false}
+            sampleGame={sampleGame}
           />
         </div>
       )}
 
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-[440px] p-0 bg-card border-border overflow-hidden max-h-[95vh] flex flex-col">
+        <DialogContent className="w-[calc(100%-1.5rem)] max-w-[440px] rounded-xl p-0 bg-card border-border overflow-hidden max-h-[95vh] flex flex-col">
           <DialogTitle className="sr-only">Game Report Card</DialogTitle>
 
           {/* Header */}
           <div className="px-4 pt-4 pb-2 shrink-0 space-y-2">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest text-center mb-2">Share Game Card</p>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest text-center mb-2">{sampleGame ? FICTIONAL_GAME_LABEL : 'Share Game Card'}</p>
             <SocialPreview platform={platform} onPlatformChange={setPlatform} />
 
             {/* Export Format & Safe Zone Toggle */}
@@ -672,6 +693,7 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
           {/* Preview container */}
           <div className="flex-1 min-h-0 overflow-y-auto px-4">
             <div
+              ref={previewFrame}
               className="w-full overflow-hidden rounded-lg border border-border/30 mx-auto mb-4"
               style={{ maxWidth: previewMaxW, aspectRatio: `${CANVAS_W}/${CANVAS_H}` }}
             >
@@ -684,7 +706,6 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
                   left: 0,
                 }}>
                   <ReportCardCanvas
-                    ref={previewRef}
                     game={game}
                     playerName={playerName}
                     playerTeam={playerTeam}
@@ -692,6 +713,7 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
                     allGames={allGames}
                     exportFormat={exportFormat}
                     showSafeZones={showSafeZones}
+                    sampleGame={sampleGame}
                   />
                 </div>
               </div>
@@ -715,12 +737,12 @@ export function GameReportCard({ open, onOpenChange, game, playerName, playerTea
             <div className="flex gap-2">
               <Button onClick={handleSaveShare} disabled={exporting} className="flex-1 gap-2">
                 <Share2 className="w-4 h-4" />
-                {exporting ? 'Generating...' : 'Save / Share Card'}
+                {exporting ? 'Generating...' : sampleGame ? 'Download PNG' : 'Save / Share Card'}
               </Button>
               <Button onClick={handleCopy} disabled={exporting} variant="outline" size="icon">
                 {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
               </Button>
-              {isIOS() && (
+              {!sampleGame && isIOS() && (
                 <Button onClick={() => setShowIOSHelp(v => !v)} variant="ghost" size="icon" className="text-muted-foreground">
                   <HelpCircle className="w-4 h-4" />
                 </Button>

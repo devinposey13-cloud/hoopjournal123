@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/hooks/useAuth';
 import { PlayerCard } from '@/components/dashboard/PlayerCard';
+import { JournalHeader } from '@/components/JournalHeader';
 import { DashboardQuickStats } from '@/components/dashboard/DashboardQuickStats';
 import { RecentActivity } from '@/components/dashboard/RecentActivity';
 import { GuestAccountGate } from '@/components/GuestAccountGate';
@@ -149,6 +150,7 @@ export function GuestDashboard() {
       <div className="max-w-2xl mx-auto px-4 py-6 space-y-6">
         {activeTab === 'dashboard' && (
           <>
+            <JournalHeader playerName={SAMPLE_PROFILE.name} />
             <PlayerCard
               profile={SAMPLE_PROFILE}
               games={SAMPLE_GAMES}
@@ -266,7 +268,7 @@ export function GuestDashboard() {
       </div>
 
       {/* Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-lg border-t border-border safe-area-bottom">
+      <nav className="fixed bottom-0 left-0 right-0 z-50 courtside-nav backdrop-blur-lg border-t border-border safe-area-bottom">
         <div className="flex items-center justify-around h-16 max-w-lg mx-auto px-2">
           {tabs.map((tab) => (
             <button
