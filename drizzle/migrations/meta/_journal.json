@@ -8,6 +8,13 @@
       "when": 1796745582662,
       "tag": "0000_tighten_read_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796746039309,
+      "tag": "0001_restrict_public_clip_files",
+      "breakpoints": true
     }
   ]
 }
