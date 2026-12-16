@@ -195,7 +195,7 @@ export function MoreMenu({
             <SectionLabel>App</SectionLabel>
             <MenuRow
               icon={Users}
-              label="Team Mode"
+              label="Legacy Team Mode"
               onClick={() => { navigate('/team-mode'); onOpenChange(false); }}
             />
             <MenuRow
