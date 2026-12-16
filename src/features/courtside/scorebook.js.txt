@@ -1,0 +1,1228 @@
+// Runs in an opaque-origin sandbox. The host holds the Supabase session.
+let pipe,
+  preview = false,
+  reader = false,
+  only = "",
+  db = { teams: [], games: [] };
+const $ = (id) => document.getElementById(id);
+let tab = "Home",
+  tid = db.teams.find((t) => t.id === db.active)?.id || db.teams[0]?.id,
+  gid = null,
+  pid = null,
+  pending = null,
+  filter = "all",
+  mode = "dots";
+const uid = () => crypto.randomUUID?.() || Date.now() + "-" + Math.random();
+const esc = (s) =>
+  String(s ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const team = () => db.teams.find((t) => t.id === tid),
+  game = () => db.games.find((g) => g.id === gid);
+function save() {
+  if (reader || preview) return;
+  db.active = tid;
+  pipe.postMessage({ type: "save", book: db });
+}
+function go(t) {
+  resetLive();
+  filter = "all";
+  tab = t;
+  pending = null;
+  render();
+}
+function changeTeam(v) {
+  resetLive();
+  filter = "all";
+  pending = null;
+  tid = v;
+  gid = null;
+  pid = null;
+  save();
+  go("Home");
+}
+function addTeam() {
+  let n = $("tn").value.trim(),
+    s = $("season").value.trim();
+  if (!n || !s) return;
+  let t = { id: uid(), name: n, season: s, players: [] };
+  db.teams.push(t);
+  gid = pid = null;
+  tid = t.id;
+  save();
+  go("Teams");
+}
+function addPlayer() {
+  let n = $("pn").value.trim(),
+    num = $("num").value.trim();
+  if (!n || !num) return;
+  team().players.push({ id: uid(), name: n, num });
+  save();
+  render();
+}
+function editPlayer(id) {
+  let p = team().players.find((p) => p.id === id),
+    n = prompt("Player name", p.name);
+  if (!n?.trim()) return;
+  let num = prompt("Jersey number", p.num);
+  if (num === null) return;
+  p.name = n.trim();
+  p.num = num.trim();
+  save();
+  render();
+}
+function newGame() {
+  let o = $("opp").value.trim();
+  if (!o || !team().players.length)
+    return alert("Enter an opponent and add roster players first.");
+  let g = {
+    id: uid(),
+    tid,
+    opp: o,
+    date: $("date").value,
+    period: 1,
+    op: 0,
+    done: false,
+    events: [],
+    players: structuredClone(team().players),
+  };
+  db.games.push(g);
+  openGame(g.id);
+}
+function openGame(id) {
+  gid = id;
+  pid = game().players[0]?.id;
+  filter = "all";
+  save();
+  go("Live game");
+}
+function undo() {
+  let e = game().events.pop();
+  if (e?.k === "opp") game().op -= e.d;
+  pending = null;
+  save();
+  render();
+}
+function correct(i) {
+  let g = game();
+  if (confirm("Remove this event?")) {
+    let e = g.events[i];
+    if (e.k === "opp") {
+      if (g.op < e.d) return alert("Remove the score correction first.");
+      g.op -= e.d;
+    }
+    g.events.splice(i, 1);
+    save();
+    render();
+  }
+}
+function shot(m) {
+  if (!pending) return;
+  let { x, y } = pending;
+  pending = null;
+  record("shot", { x, y, m, v: val(x, y) });
+}
+function val(x, y) {
+  return Math.hypot(x - 250, y - 52.5) > 197.5 ? 3 : 2;
+}
+function stats(es) {
+  let s = es.filter((e) => e.k === "shot"),
+    m = s.filter((e) => e.m),
+    t = s.filter((e) => e.v === 3),
+    c = (k) => es.filter((e) => e.k === k).length;
+  return [
+    m.reduce((a, e) => a + e.v, 0) + c("FT+"),
+    m.length + "/" + s.length,
+    t.filter((e) => e.m).length + "/" + t.length,
+    c("FT+") + "/" + (c("FT+") + c("FT-")),
+    c("OREB"),
+    c("DREB"),
+    c("AST"),
+    c("STL"),
+    c("BLK"),
+    c("TO"),
+    c("PF"),
+  ];
+}
+function table(ps, es, links = false) {
+  return (
+    '<div class="scroll"><table><tr>' +
+    [
+      "Player",
+      "PTS",
+      "FG",
+      "3PT",
+      "FT",
+      "OREB",
+      "DREB",
+      "AST",
+      "STL",
+      "BLK",
+      "TO",
+      "PF",
+    ]
+      .map((x) => "<th>" + x + "</th>")
+      .join("") +
+    "</tr>" +
+    ps
+      .map(
+        (p) =>
+          "<tr><td>" +
+          (links
+            ? `<button class="playerLink" onclick="inspectPlayer('${p.id}')">#${esc(p.num)} ${esc(p.name)}</button>`
+            : "#" + esc(p.num) + " " + esc(p.name)) +
+          "</td>" +
+          stats(es.filter((e) => e.p === p.id))
+            .map((x) => "<td>" + x + "</td>")
+            .join("") +
+          "</tr>",
+      )
+      .join("") +
+    "<tr><th>Team</th>" +
+    stats(es)
+      .map((x) => "<th>" + x + "</th>")
+      .join("") +
+    "</tr></table></div>"
+  );
+}
+function zone(e) {
+  let d = Math.hypot(e.x - 250, e.y - 52.5);
+  return d > 197.5
+    ? e.x < 165
+      ? 0
+      : e.x > 335
+        ? 2
+        : 1
+    : d < 40
+      ? 3
+      : e.x > 190 && e.x < 310 && e.y < 190
+        ? 4
+        : e.x < 250
+          ? 5
+          : 6;
+}
+function court(es, live) {
+  let shots = es.filter(
+    (e) => e.k === "shot" && (filter === "all" || e.p === filter),
+  );
+  let marks =
+    mode === "dots"
+      ? shots
+          .map((e) =>
+            e.m
+              ? `<circle cx="${e.x}" cy="${e.y}" r="6" fill="#45e69a" stroke="#062c1d"/>`
+              : `<path d="M${e.x - 5} ${e.y - 5}l10 10m0 -10l-10 10" stroke="#ff7077" stroke-width="4"/>`,
+          )
+          .join("")
+      : [
+          [65, 310],
+          [250, 345],
+          [435, 310],
+          [250, 90],
+          [250, 155],
+          [110, 155],
+          [390, 155],
+        ]
+          .map(([x, y], i) => {
+            let a = shots.filter((e) => zone(e) === i),
+              m = a.filter((e) => e.m).length,
+              r = m / a.length;
+            return `<rect x="${x - 39}" y="${y - 20}" width="78" height="40" rx="5" fill="${!a.length ? "#64748b" : r >= 0.5 ? "#15803d" : r >= 0.35 ? "#a16207" : "#b91c1c"}"/><text x="${x}" y="${y + 4}" text-anchor="middle" fill="white" font-size="13">${m}/${a.length} ${a.length ? Math.round(r * 100) + "%" : "—"}</text>`;
+          })
+          .join("");
+  return `<svg id="court" viewBox="0 0 500 420" ${live ? 'onclick="tap(event)"' : ""}><defs><pattern id="wood" width="25" height="80" patternUnits="userSpaceOnUse"><rect width="25" height="80" fill="#191919"/><path d="M0 0V80M12 0V80M0 40H12" stroke="#393939" opacity=".38"/></pattern></defs><rect width="500" height="420" fill="url(#wood)"/><rect x="190" width="120" height="190" fill="#282828"/><g fill="none" stroke="#aeaeae" stroke-width="2.4"><rect x="1" y="1" width="498" height="418"/><rect x="190" y="0" width="120" height="190"/><circle cx="250" cy="190" r="60"/><path d="M59.6 0V0 A197.5 197.5 0 1 0 440.4 0"/><path d="M220 32H280"/><circle cx="250" cy="52.5" r="7" stroke="#ffa253"/><path d="M190 420A60 60 0 0 1 310 420"/></g>${marks}${pending && live ? `<circle cx="${pending.x}" cy="${pending.y}" r="10" fill="none" stroke="#ffdf58" stroke-width="4"/>` : ""}</svg>`;
+}
+function tap(e) {
+  if (game().done) return;
+  let svg = $("court"),
+    p = svg.createSVGPoint();
+  p.x = e.clientX;
+  p.y = e.clientY;
+  p = p.matrixTransform(svg.getScreenCTM().inverse());
+  if (p.x < 0 || p.x > 500 || p.y < 0 || p.y > 420) return;
+  pending = { x: p.x, y: p.y };
+  render();
+}
+function controls(ps) {
+  return `<select onchange="filter=this.value;render()"><option value="all">Entire team</option>${ps.map((p) => `<option value="${p.id}" ${filter === p.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select><select onchange="mode=this.value;render()"><option value="dots" ${mode === "dots" ? "selected" : ""}>Shot locations</option><option value="zones" ${mode === "zones" ? "selected" : ""}>Zone efficiency</option></select>`;
+}
+function exportData() {
+  download(
+    "courtside-backup.json",
+    JSON.stringify(db, null, 2),
+    "application/json",
+  );
+}
+function download(n, s, t) {
+  let a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([s], { type: t }));
+  a.download = n;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function csv(ps, es) {
+  let q = (x) => '"' + String(x).replaceAll('"', '""') + '"';
+  download(
+    "box-score.csv",
+    [
+      "Player,PTS,FG,3PT,FT,OREB,DREB,AST,STL,BLK,TO,PF",
+      ...ps.map((p) =>
+        [q(p.name), ...stats(es.filter((e) => e.p === p.id))].join(","),
+      ),
+    ].join("\n"),
+    "text/csv",
+  );
+}
+function exportCurrent() {
+  let g = game();
+  csv(g.players, g.events);
+}
+function exportSeason() {
+  let gs = db.games.filter((g) => g.tid === tid && g.done);
+  csv(
+    seasonPlayers(gs),
+    gs.flatMap((g) => g.events),
+  );
+}
+function seasonPlayers(gs) {
+  return [
+    ...new Map(
+      [...team().players, ...gs.flatMap((g) => g.players)].map((p) => [
+        p.id,
+        p,
+      ]),
+    ).values(),
+  ];
+}
+
+function demo() {
+  let t = db.teams.find((t) => t.sample);
+  if (t) {
+    tid = t.id;
+    return openGame(db.games.find((g) => g.tid === tid).id);
+  }
+  tid = uid();
+  t = {
+    id: tid,
+    sample: true,
+    name: "Falcons",
+    season: "Demo",
+    players: [
+      "J. Cole",
+      "M. Bell",
+      "A. Cruz",
+      "D. Lee",
+      "K. Grant",
+      "T. Fox",
+      "B. Hill",
+      "R. Chen",
+    ].map((name, i) => ({
+      id: uid(),
+      name,
+      num: [2, 4, 7, 10, 12, 15, 21, 33][i],
+    })),
+  };
+  db.teams.push(t);
+  let g = {
+    id: uid(),
+    tid,
+    opp: "Knights",
+    period: 2,
+    op: 32,
+    date: "Sample",
+    players: structuredClone(t.players),
+    events: [],
+    done: false,
+  };
+  function add(i, k, extra = {}) {
+    g.events.push({
+      id: uid(),
+      q: 1 + Math.floor(i / 9),
+      p: t.players[i % 8].id,
+      k,
+      ...extra,
+    });
+  }
+  for (let i = 0; i < 17; i++) {
+    if (i < 16) add(i, "opp", { p: null, d: 2 });
+    let x = i === 16 ? 235 : [38, 310, 239, 125, 252, 450, 191, 280][i % 8],
+      y = 66 + (i % 5) * 18;
+    add(i, "shot", { x, y, m: true, v: val(x, y) });
+    if (i % 2 === 0) {
+      add(i, "shot", { x: 80 + i * 19, y: 270, m: false, v: 3 });
+      add(i, "OREB");
+    }
+    if (i % 2 === 1) add(i, "AST", { p: t.players[(i + 1) % 8].id });
+    if (i % 3 === 1) add(i, "DREB");
+    if (i % 3 === 0) add(i, "TO");
+    if (i % 8 === 0) add(i, "PF");
+  }
+  db.games.push(g);
+  openGame(g.id);
+}
+function rival(d) {
+  if (game().op + d < 0 || game().done) return;
+  game().op += d;
+  record("opp", { p: null, d });
+}
+function brief(g) {
+  let es = g.events,
+    q = es.filter((e) => e.q === g.period),
+    a = stats(q),
+    b = stats(es),
+    f = g.players
+      .map((p) => [p, stats(es.filter((e) => e.p === p.id))[10]])
+      .filter((x) => x[1] >= 3);
+  let run = 0,
+    side = "";
+  for (let e of [...es].reverse()) {
+    let n = e.k === "opp" ? e.d : stats([e])[0];
+    if (!n) continue;
+    let who = e.k === "opp" ? g.opp : team().name;
+    if (side && side !== who) break;
+    side = who;
+    run += n;
+  }
+  return `<section><h2>${g.done ? "Game recap" : "Timeout report"}</h2><div class="metrics">${[
+    [
+      "Q" + g.period + " score",
+      a[0] + "–" + q.reduce((n, e) => n + (e.d || 0), 0),
+    ],
+    ["Field goals", b[1]],
+    ["Assists / TO", b[6] + " / " + b[9]],
+    ["Q" + g.period + " fouls", a[10]],
+  ]
+    .map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`)
+    .join(
+      "",
+    )}</div><p>${es.some((e) => e.d < 0) ? "Score adjusted" : run ? esc(side) + " · " + run + " unanswered points" : "No scoring yet"} &nbsp; · &nbsp; ${a[9]} turnovers this period</p><small>FOUL WATCH &nbsp; ${f.map(([p, n]) => esc(p.name) + " (" + n + ")").join(" · ") || "Nobody at 3 or more"}</small></section>`;
+}
+
+let away = false,
+  selected = [],
+  panel = "",
+  swap = -1;
+function resetLive() {
+  away = false;
+  selected = [];
+  panel = "";
+  swap = -1;
+  pending = null;
+}
+function squad(g) {
+  return away ? g.visitors : g.players;
+}
+function plays(g) {
+  return away
+    ? g.events.filter((e) => e.detail).map((e) => e.detail)
+    : g.events.filter((e) => e.k !== "opp");
+}
+function flip(v) {
+  away = v;
+  filter = "all";
+  pending = null;
+  swap = -1;
+  panel = "";
+  render();
+}
+function selectPlayer(i) {
+  let g = game(),
+    ps = squad(g),
+    a = away ? "awayFive" : "homeFive",
+    five = g[a];
+  if (swap >= 0) {
+    if (!five.includes(ps[i].id)) {
+      five[swap] = ps[i].id;
+      save();
+      panel = "";
+    }
+    swap = -1;
+  }
+  selected[+away] = ps[i].id;
+  pending = null;
+  render();
+}
+function jerseys() {
+  let g = game(),
+    nums = $("jerseys").value.trim().split(/[ ,]+/);
+  if (nums.some((n) => !/^\d{1,3}$/.test(n)))
+    return alert("Enter jersey numbers separated by spaces.");
+  for (let num of nums)
+    if (!g.visitors.some((p) => p.num === num)) {
+      let p = { id: uid(), num, name: "Visitor" };
+      g.visitors.push(p);
+      if (g.awayFive.length < 5) g.awayFive.push(p.id);
+    }
+  if (g.awayFive.length) selected[1] = g.awayFive[0];
+  save();
+  panel = "";
+  render();
+}
+function record(k, extra = {}) {
+  let g = game();
+  if (!g || g.done || !pid) return;
+  let e = { id: uid(), k, p: pid, q: g.period, ...extra };
+  if (away && k !== "opp") {
+    let d = stats([e])[0];
+    g.op += d;
+    e = { id: uid(), k: "opp", p: null, q: g.period, d, detail: e };
+  }
+  g.events.push(e);
+  pending = null;
+  save();
+  render();
+}
+function describe(g, e) {
+  if (!e) return "Ready for tipoff";
+  let x = e.detail || e,
+    p = (e.detail ? g.visitors : g.players).find((p) => p.id === x.p);
+  return (
+    "Q" +
+    x.q +
+    " · " +
+    esc(e.k === "opp" ? g.opp : team().name) +
+    " " +
+    (p ? "#" + esc(p.num) : "") +
+    " · " +
+    (x.k === "shot"
+      ? x.v + "PT " + (x.m ? "made" : "missed")
+      : x.k === "opp"
+        ? "+" + x.d
+        : x.k)
+  );
+}
+function live(g) {
+  g.visitors ??= [{ id: uid(), num: "?", name: "Unassigned" }];
+  g.homeFive ??= g.players.slice(0, 5).map((p) => p.id);
+  g.awayFive ??= [];
+  let ps = squad(g),
+    five = away ? g.awayFive : g.homeFive,
+    es = plays(g),
+    off = g.done ? "disabled" : "";
+  pid = selected[+away] || five[0] || ps[0].id;
+  let who = ps.find((p) => p.id === pid),
+    bench = ps.filter((p) => !five.includes(p.id));
+  function player(p) {
+    let s = stats(es.filter((e) => e.p === p.id));
+    return `<button class="athlete ${p.id === pid ? "active" : ""}" onclick="selectPlayer(${ps.indexOf(p)})"><strong>#${esc(p.num)}</strong><span>${esc(p.name)}<small>${s[0]} PTS · ${s[10]} PF</small></span></button>`;
+  }
+  let content = "";
+  if (panel === "subs")
+    content = `<h2>Substitution</h2>${away ? `<input id="jerseys" placeholder="Jerseys, e.g. 3 5 11 21 32"><button onclick="jerseys()">Add jerseys</button><p>Use #? for an unidentified player.</p>` : ""}<p>1 · Select player coming out</p>${five.map((id, i) => `<button class="${swap === i ? "active" : ""}" onclick="swap=${i};render()">#${esc(ps.find((p) => p.id === id).num)}</button>`).join("")}<p>2 · Select replacement${swap < 0 ? " (or tap a reserve to score directly)" : ""}</p>${bench.map(player).join("") || "No reserves"}`;
+  if (panel === "book")
+    content =
+      (away ? "" : brief(g)) +
+      `<h2>${esc(away ? g.opp : team().name)} · Box score</h2>${away ? `<p>${g.op - stats(es)[0]} points recorded without player stats</p>` : ""}${table(ps, es)}<button onclick="csv(squad(game()),plays(game()))">Export CSV</button><button onclick="print()">Print report</button>${controls(ps)}${court(es, false)}<h2>All plays</h2>${g.events
+        .map(
+          (e, i) =>
+            `<p>${describe(g, e)} <button ${off} onclick="correct(${i})">Remove</button></p>`,
+        )
+        .reverse()
+        .join("")}`;
+  if (panel === "notes")
+    content = `<h2>Coach notes · Private</h2><textarea style="width:100%;display:block;height:45vh" onchange="game().notes=this.value;save()">${esc(g.notes)}</textarea><button onclick="showPanel('menu')">Done</button>`;
+  if (panel === "half") content = half(g);
+  if (panel === "menu")
+    content = `<h2>Game controls</h2><button onclick="go('Home')">Dashboard</button>${g.period >= 3 ? '<button onclick="showPanel(&quot;half&quot;)">Halftime report</button>' : ""}<button ${off} onclick="game().period=Math.max(1,game().period-1);save();render()">Previous period</button><button ${off} onclick="nextPeriod()">${g.period === 2 ? "End Q2 · Halftime" : "Next period"}</button><button onclick="if(game().done||confirm('Finalize this game?')){game().done=!game().done;save();panel='';render()}">${g.done ? "Reopen game" : "Finalize game"}</button><button onclick="go('Schedule')">Exit to schedule</button><button onclick="showPanel('notes')">Private notes</button><button onclick="exportData()">Backup</button>`;
+  return `<div class="arena ${away ? "blue" : ""}">
+ <header><button onclick="showPanel('menu')">☰</button><button class="team ${!away ? "active" : ""}" onclick="flip(false)">${team().logo ? '<img alt="" style="height:90%;max-width:20%;object-fit:contain" src="' + esc(team().logo) + '">' : ""}<span>${esc(team().name)}</span><b>${stats(g.events)[0]}</b></button><strong>${g.done ? "FINAL" : "Q" + g.period}</strong><button class="team ${away ? "active" : ""}" onclick="flip(true)"><b>${g.op}</b><span>${esc(g.opp)}</span></button><button onclick="showPanel('book')">Book</button></header>
+ <div class="pad"><aside><small>ON COURT</small>${(five.length ? five.map((id) => ps.find((p) => p.id === id)) : ps.slice(0, 1)).map(player).join("")}<button ${off} onclick="showPanel('subs')">${away ? "Jerseys / Sub" : "⇄ Sub"}</button></aside>
+ <article id="surface"><small>${away ? "OPPONENT" : "YOUR TEAM"} · #${esc(who.num)} ${esc(who.name)} · ↓ Swipe to switch</small>${court(es, !g.done)}
+ <div class="finish">${pending ? `<button onclick="shot(true)">✓ Made ${val(pending.x, pending.y)}</button><button onclick="shot(false)">× Miss</button><button onclick="pending=null;render()">Cancel</button>` : "Tap court to log a shot"}</div></article>
+ <aside class="keys"><small>QUICK STATS</small>${["FT+", "FT-", "OREB", "DREB", "AST", "TO", "STL", "BLK", "PF"].map((k) => `<button ${off} onclick="record('${k}')">${k}</button>`).join("")}<button ${off} onclick="undo()">↶ Undo</button></aside></div>
+ <footer><span>${describe(g, g.events.at(-1))}</span><button onclick="flip(!away)">⇅ Switch side</button></footer>
+ ${panel ? `<div class="sheet"><button style="float:right" onclick="showPanel('')">Close ×</button>${content}</div>` : ""}</div>`;
+}
+function showPanel(v) {
+  panel = v;
+  pending = null;
+  filter = "all";
+  swap = -1;
+  render();
+  let sheet = document.querySelector(".sheet");
+  if (sheet) sheet.scrollTop = 0;
+}
+let startTouch,
+  ignoreUntil = 0;
+document.addEventListener("pointerdown", (e) => {
+  startTouch = e.target.closest(".arena") && !panel ? e : null;
+});
+document.addEventListener("pointercancel", () => (startTouch = null));
+document.addEventListener("pointerup", (e) => {
+  let a = startTouch;
+  startTouch = null;
+  if (!a || a.pointerId !== e.pointerId) return;
+  let dy = e.clientY - a.clientY,
+    dx = Math.abs(e.clientX - a.clientX);
+  if (dy > 48 && dy > dx * 1.4) {
+    ignoreUntil = performance.now() + 350;
+    flip(!away);
+  }
+});
+document.addEventListener(
+  "click",
+  (e) => {
+    if (performance.now() < ignoreUntil) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  },
+  true,
+);
+
+const themes = {
+  Ember: "#ff985c",
+  Ocean: "#66caff",
+  Mint: "#50e1b0",
+  Violet: "#bc9aff",
+  Gold: "#f6cb55",
+  Rose: "#ff88a5",
+};
+function brand(t) {
+  let a = themes[t?.theme] || themes.Ember;
+  document.documentElement?.style.setProperty("--club", a);
+}
+function badge(t) {
+  return t.logo
+    ? `<img class="badge" alt="Team logo" src="${esc(t.logo)}">`
+    : `<div class="badge">${esc(
+        t.name
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((n) => n[0])
+          .join("")
+          .toUpperCase(),
+      )}</div>`;
+}
+function customize(t) {
+  return `<section><h2>Team identity</h2><div class="row">${badge(t)}<div><b>${esc(t.name)}</b><label>Upload logo <input type="file" accept="image/png,image/jpeg,image/webp" onchange="uploadBadge(this.files[0])"></label>${t.logo ? '<button onclick="delete team().logo;save();render()">Remove logo</button>' : ""}</div></div><p>Team theme</p>${Object.entries(
+    themes,
+  )
+    .map(
+      ([n, c]) =>
+        `<button onclick="team().theme='${n}';save();render()" style="border-bottom:5px solid ${c}">${(t.theme || "Ember") === n ? "✓ " : ""}● ${n}</button>`,
+    )
+    .join(
+      "",
+    )}<p><small>Live scoring keeps distinct colors for each side.</small></p></section>`;
+}
+async function uploadBadge(file) {
+  if (!file) return;
+  let t = team(),
+    url = URL.createObjectURL(file);
+  try {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type))
+      throw Error();
+    let im = new Image();
+    im.src = url;
+    await im.decode();
+    let canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 240;
+    let scale = 240 / Math.max(im.width, im.height),
+      w = im.width * scale,
+      h = im.height * scale;
+    canvas.getContext("2d").drawImage(im, (240 - w) / 2, (240 - h) / 2, w, h);
+    let old = t.logo;
+    t.logo = canvas.toDataURL("image/webp", 0.9);
+    try {
+      save();
+    } catch {
+      t.logo = old;
+      return alert("Storage full. Logo was not saved.");
+    }
+    render();
+  } catch {
+    alert("Choose a valid PNG, JPEG or WebP logo.");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+function pct(s) {
+  let [m, n] = s.split("/").map(Number);
+  return n ? Math.round((100 * m) / n) + "%" : "—";
+}
+function tiles(items) {
+  return (
+    '<div class="metrics">' +
+    items
+      .map(
+        ([label, value]) => `<div><small>${label}</small><b>${value}</b></div>`,
+      )
+      .join("") +
+    "</div>"
+  );
+}
+let totalsMode = false;
+function sampleFace(p) {
+  let i = team().players.findIndex((x) => x.id === p.id);
+  if (i < 0 || i > 7) return "";
+  let skin = [
+    "#a25d3f",
+    "#75412e",
+    "#c78254",
+    "#edb881",
+    "#905039",
+    "#b67048",
+    "#613828",
+    "#d69766",
+  ][i];
+  let hair = [
+    "#271813",
+    "#17161b",
+    "#382217",
+    "#71391f",
+    "#15151b",
+    "#1c171a",
+    "#20191c",
+    "#201919",
+  ][i];
+  let styles = [
+    "M24 43Q12 14 38 13Q80 1 76 44L68 29L34 29Z",
+    "M23 45Q19 9 50 10T77 45L67 30H33Z",
+    "M23 43L17 23L27 24L24 12L39 15L46 5L55 12L72 7L70 16L82 17L76 45L67 28L36 33Z",
+    "M23 44Q15 19 36 12Q72 1 80 25L75 45L68 26Q46 40 30 32Z",
+  ];
+  let curls =
+    i === 5 || i === 4 || i === 0
+      ? Array.from(
+          { length: 12 },
+          (_, j) =>
+            `<circle cx="${50 + 26 * Math.cos(j * 0.285)}" cy="${33 - 17 * Math.sin(j * 0.285)}" r="${i === 5 ? 10 : 7}"/>`,
+        ).join("")
+      : "";
+  let art = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="${["#cedbe3", "#e4dacf", "#c5d9d8", "#dfdacf"][i % 4]}"/><path fill="${skin}" d="M39 59H61V73L88 84L99 106H1L12 84L39 73Z"/><path d="M39 65L61 60V72L52 79L39 73Z" opacity=".2"/><path fill="#142438" d="M0 100Q4 81 32 76Q50 101 68 76Q96 81 100 100"/><path fill="none" stroke="#ff8645" stroke-width="3" d="M31 76Q50 104 69 76M18 82L9 100M82 82L91 100"/><g fill="${skin}"><ellipse cx="26" cy="46" rx="6" ry="9"/><ellipse cx="74" cy="46" rx="6" ry="9"/><path d="M25 34Q26 13 50 13T75 34L71 56Q66 68 54 72H46Q34 68 29 56Z"/></g><g fill="${hair}"><path d="${styles[i % 4]}"/>${curls}</g><g fill="none" stroke="#2b1a18" stroke-linecap="round"><path stroke-width="2.6" d="M33 39Q38 36 45 39M55 39Q62 36 67 39"/><path stroke-width="1.5" opacity=".5" d="M49 46L46 53L52 54"/></g><g fill="#211719"><circle cx="39" cy="44" r="2.2"/><circle cx="61" cy="44" r="2.2"/></g><path d="M40 59Q50 62 60 59Q50 ${i % 2 ? 68 : 64} 40 59" fill="#fff8e7"/></svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(art);
+}
+function showcase() {
+  demoHome();
+  let t = team();
+  t.name = "Capital Falcons";
+  t.season = "2026–27";
+  t.players.forEach(
+    (p, i) =>
+      (p.name = [
+        "Jay Cole",
+        "Micah Bell",
+        "Andre Cruz",
+        "Drew Lee",
+        "Kai Grant",
+        "Tyler Fox",
+        "Blake Hill",
+        "Ryan Chen",
+      ][i]),
+  );
+  let liveDemo = db.games.find((g) => !g.done);
+  db.games = db.games.filter((g) => g.done);
+  for (let j = 0; j < 6; j++) {
+    let g = structuredClone(db.games[j % 4]);
+    g.id = uid();
+    g.opp = ["Ravens", "Bears", "Comets", "Eagles", "Panthers", "Wolves"][j];
+    g.date = "2026-11-" + (10 + 3 * j);
+    g.events.forEach((e, i) => {
+      e.id = uid();
+      if (e.k === "shot" && i % 4 === j % 4) e.p = t.players[5].id;
+      if (e.k === "DREB" && i % 3 === 0) e.p = t.players[4].id;
+      if (e.k === "AST" && i % 5 === 0) e.p = t.players[1].id;
+    });
+    db.games.push(g);
+  }
+  if (liveDemo) db.games.push(liveDemo);
+  for (let g of db.games) g.players = structuredClone(t.players);
+  render();
+}
+
+function portrait(p) {
+  let src = team().photos?.[p.id] || (team().sample ? sampleFace(p) : "");
+  let initials = p.name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase();
+  return src
+    ? `<img class="face" src="${esc(src)}" alt="">`
+    : `<span class="face" aria-hidden="true">${esc(initials)}</span>`;
+}
+function setPortrait(t, id, src) {
+  t.photos ??= {};
+  let old = t.photos[id];
+  if (src) t.photos[id] = src;
+  else delete t.photos[id];
+  try {
+    save();
+  } catch {
+    t.photos[id] = old;
+    alert("Storage full. Photo change was not saved.");
+  }
+  render();
+}
+async function photoFile(id, input) {
+  let file = input.files[0],
+    t = team();
+  if (!file) return;
+  let url = URL.createObjectURL(file);
+  try {
+    let im = new Image();
+    im.src = url;
+    await im.decode();
+    let size = Math.min(im.width, im.height),
+      c = document.createElement("canvas");
+    c.width = c.height = 192;
+    c.getContext("2d").drawImage(
+      im,
+      (im.width - size) / 2,
+      (im.height - size) * 0.28,
+      size,
+      size,
+      0,
+      0,
+      192,
+      192,
+    );
+    setPortrait(t, id, c.toDataURL("image/jpeg", 0.82));
+  } catch {
+    alert("Please choose a readable JPEG, PNG or WebP photo.");
+  } finally {
+    input.value = "";
+    URL.revokeObjectURL(url);
+  }
+}
+function rosterRow(p) {
+  return `<div class="person">${portrait(p)}<b>${esc(p.name)} <em>#${esc(p.num)}</em></b><button onclick="inspectPlayer('${p.id}')">Stats</button><button onclick="editPlayer('${p.id}')">Edit</button><button onclick="$('photo${p.id}').click()">${team().photos?.[p.id] ? "Change" : "Add"} photo</button><input hidden type="file" id="photo${p.id}" accept="image/jpeg,image/png,image/webp" onchange="photoFile('${p.id}',this)">${team().photos?.[p.id] ? `<button onclick="setPortrait(team(),'${p.id}',null)">Remove photo</button>` : ""}</div>`;
+}
+function leaderboard(t, done, es) {
+  let data = seasonPlayers(done)
+    .map((old) => {
+      let p = t.players.find((x) => x.id === old.id) || old;
+      let gp = done.filter((g) => g.players.some((x) => x.id === p.id)).length;
+      let a = stats(es.filter((e) => e.p === p.id));
+      return { p, gp, a, values: [a[0], a[4] + a[5], a[6]] };
+    })
+    .filter((x) => x.gp);
+  return ["Points", "Rebounds", "Assists"]
+    .map((label, i) => {
+      let rate = (r) => r.values[i] / (totalsMode ? 1 : r.gp),
+        best = Math.max(0, ...data.map(rate));
+      if (!best)
+        return `<div class="leader"><span>${label}</span><strong>—</strong></div>`;
+      return data
+        .filter((r) => rate(r) === best)
+        .map(({ p, gp, a }) => {
+          let val = (x) => (totalsMode ? x : (x / gp).toFixed(1));
+          let context = [
+            pct(a[1]) + " FG · " + pct(a[3]) + " FT",
+            val(a[5]) + " DEF · " + val(a[4]) + " OFF",
+            val(a[9]) +
+              " TO · " +
+              (a[9] ? (a[6] / a[9]).toFixed(1) : "—") +
+              " AST/TO",
+          ][i];
+          return `<button class="leader" onclick="inspectPlayer('${p.id}')">${portrait(p)}<div><b>${esc(p.name)}</b> <em>#${esc(p.num)}</em><small>${context}</small></div><div class="value"><strong>${totalsMode ? best : best.toFixed(1)}</strong><small>${label}</small></div></button>`;
+        })
+        .join("");
+    })
+    .join("");
+}
+
+function hub(t, gs) {
+  let done = gs
+      .filter((g) => g.done)
+      .sort((a, b) => b.date.localeCompare(a.date)),
+    ongoing = gs.filter((g) => !g.done).reverse(),
+    n = done.length;
+  let es = done.flatMap((g) => g.events),
+    s = stats(es),
+    allowed = done.reduce((a, g) => a + g.op, 0),
+    avg = (x) => (n ? (x / n).toFixed(1) : "—"),
+    margin = s[0] - allowed;
+  let diff = (g) => stats(g.events)[0] - g.op,
+    w = done.filter((g) => diff(g) > 0).length,
+    l = done.filter((g) => diff(g) < 0).length;
+  let active = ongoing[0],
+    leaders = leaderboard(t, done, es);
+  let record = w + "–" + l + (n > w + l ? "–" + (n - w - l) : "");
+  let action = active
+    ? `<button class="primary" onclick="openGame('${active.id}')">Resume game →</button>`
+    : `<button class="primary" onclick="go('${t.players.length ? "Schedule" : "Teams"}')">${t.players.length ? "New game" : "Add players"} →</button>`;
+  return `<div class="home">
+ <div class="identity">${badge(t)}<div><small>${esc(t.season)}${t.sample ? " · Fictional team" : ""}</small><h1>${esc(t.name)}</h1></div>${reader ? "" : action}</div>
+ ${active ? `<button class="liveRow" onclick="openGame('${active.id}')"><small>Q${active.period} · In progress</small><span>vs ${esc(active.opp)}</span><b>${stats(active.events)[0]} – ${active.op}</b></button>` : ""}
+ <div class="strip" aria-label="Season snapshot">${[
+   ["Record", record],
+   ["Points / game", avg(s[0])],
+   ["Allowed / game", avg(allowed)],
+   ["Margin", (margin > 0 ? "+" : "") + avg(margin)],
+ ]
+   .map(
+     ([title, num]) =>
+       `<div><small>${title}</small><strong>${num}</strong></div>`,
+   )
+   .join("")}</div>
+ <div class="columns"><div><h2>Season leaders <select class="rankMode" aria-label="Season leader ranking" onchange="totalsMode=this.value==='total';render()"><option value="avg">Per game</option><option value="total" ${totalsMode ? "selected" : ""}>Totals</option></select></h2>${n ? leaders + (totalsMode ? "" : '<small class="basis">Per rostered game, including games with no recorded stats.</small>') : "<p>Leaders appear after your first final.</p>"}</div>
+ <div><h2>Recent games <button onclick="go('Schedule')">View all ↗</button></h2>${
+   done
+     .slice(0, 3)
+     .map(
+       (g) =>
+         `<button class="line" onclick="openGame('${g.id}')"><small>${diff(g) > 0 ? "W" : diff(g) < 0 ? "L" : "T"}</small><span>${esc(g.opp)}</span><b>${stats(g.events)[0]} – ${g.op}</b></button>`,
+     )
+     .join("") || "<p>No final scores yet.</p>"
+ }</div></div>
+ <div class="bottom"><button onclick="go('Season analytics')">Full team stats →</button><small>${preview ? "Resets on refresh" : reader ? "Coach verified" : "Hoop Journal"}</small></div></div>`;
+}
+function seasonSummary(es, n) {
+  let a = stats(es),
+    avg = (x) => (n ? (x / n).toFixed(1) : "—");
+  return tiles([
+    ["FG", pct(a[1])],
+    ["3PT", pct(a[2])],
+    ["FT", pct(a[3])],
+    ["REB / G", avg(a[4] + a[5])],
+    ["AST / G", avg(a[6])],
+    ["TO / G", avg(a[9])],
+    ["STL / G", avg(a[7])],
+    ["BLK / G", avg(a[8])],
+  ]);
+}
+function nextPeriod() {
+  let g = game();
+  if (g.done) return;
+  g.period++;
+  save();
+  showPanel(g.period === 3 ? "half" : "");
+}
+function half(g) {
+  let all = g.events.filter((e) => e.q <= 2),
+    own = all.filter((e) => e.k !== "opp"),
+    other = all.filter((e) => e.detail).map((e) => e.detail);
+  let s = stats(own),
+    r = stats(other),
+    sum = (es) => es.reduce((a, e) => a + (e.k === "opp" ? e.d : 0), 0),
+    opp = sum(all),
+    partial = all.some((e) => e.k === "opp" && !e.detail);
+  let fouls = g.players
+    .map((p) => [p, stats(own.filter((e) => e.p === p.id))[10]])
+    .filter((x) => x[1] >= 3);
+  let shots = own.filter((e) => e.k === "shot"),
+    paint = shots.filter((e) => [3, 4].includes(zone(e))),
+    outside = shots.filter((e) => e.v === 3);
+  let cues = [
+    s[9] > s[6] ? "Prioritize ball security." : "Review first-half passing.",
+    paint.length >= 4 && stats(paint)[0] >= paint.length
+      ? "Keep attacking the paint."
+      : outside.length >= 5 && stats(outside)[0] < outside.length
+        ? "Look for an inside touch before the next three."
+        : "Review shot selection.",
+    fouls.length
+      ? "Plan coverage for " +
+        fouls
+          .map(([p, f]) => "#" + esc(p.num) + " (" + f + " fouls)")
+          .join(", ") +
+        "."
+      : "No player has three recorded fouls.",
+  ];
+  let labels = [
+    "Field goals",
+    "Three-pointers",
+    "Free throws",
+    "Rebounds",
+    "Assists",
+    "Turnovers",
+    "Points in paint",
+  ];
+  function vals(es) {
+    let a = stats(es);
+    return [
+      ...a.slice(1, 4).map((x) => x + " · " + pct(x)),
+      a[4] + a[5],
+      a[6],
+      a[9],
+      stats(es.filter((e) => e.k === "shot" && [3, 4].includes(zone(e))))[0],
+    ];
+  }
+  let x = vals(own),
+    y = vals(other);
+  let quarters = [1, 2].map((q) => {
+    let a = all.filter((e) => e.q === q);
+    return ["Q" + q, stats(a)[0] + " – " + sum(a)];
+  });
+  let charts = [own, other]
+    .map(
+      (es, i) =>
+        `<div><h3>${esc(i ? g.opp : team().name)}</h3>${es.some((e) => e.k === "shot") ? court(es, false).replace('id="court"', 'class="halfCourt"') : "No shots recorded"}</div>`,
+    )
+    .join("");
+  return `<small>HALFTIME · FIRST HALF ONLY</small><h2>${esc(team().name)} ${s[0]} – ${opp} ${esc(g.opp)}</h2>
+ <button onclick="showPanel('')">${g.period === 3 && !g.done ? "Continue to Q3" : "Back to game"}</button><button onclick="print()">Print report</button>
+ <section><h2>30-second coach summary</h2><p>${cues[0]} ${s[6]} assists and ${s[9]} turnovers.</p><p>${cues[1]} Paint ${stats(paint)[1]} · Threes ${s[2]}.</p><p>${cues[2]}</p></section>
+ ${tiles(quarters)}<p>Based on recorded plays only. ${partial ? "Some opponent points lack player detail. " : ""}A dash means no recorded attempts or missing coverage.</p>
+ <div class="scroll"><table><tr><th>First half</th><th>${esc(team().name)}</th><th>${esc(g.opp)}</th></tr>${labels.map((l, i) => `<tr><td>${l}</td><td>${x[i]}</td><td>${!other.length ? "—" : y[i] + (partial ? " *" : "")}</td></tr>`).join("")}</table></div>${partial ? "* Opponent totals exclude score-only plays." : ""}
+ <div class="grid">${charts}</div><h3>First-half player stats · ${esc(team().name)}</h3>${table(g.players, own)}${other.length ? "<h3>" + esc(g.opp) + "</h3>" + table(g.visitors, other) : ""}`;
+}
+function demoHome() {
+  demo();
+  let t = team();
+  if (!t.seeded && t.players.length >= 5) {
+    t.seeded = true;
+    for (let j = 0; j < 4; j++) {
+      let events = [],
+        op = 0;
+      for (let i = 0; i < 52; i++) {
+        let q = 1 + Math.floor(i / 13),
+          p = t.players[(i * 3 + j + (i % 3)) % t.players.length].id;
+        function push(k, more = {}) {
+          events.push({ id: uid(), q, p, k, ...more });
+        }
+        let x = 48 + ((i * 83 + j * 19) % 397),
+          y = 36 + ((i * 49 + j * 11) % 236);
+        push("shot", { x, y, v: val(x, y), m: (i * 7 + j) % 13 < 6 + (j % 2) });
+        if (i % 2 === 0)
+          push(i % 6 ? "DREB" : "OREB", { p: t.players[i % 4 ? 4 : 2].id });
+        if (i % 4 === 0) push("AST", { p: t.players[i % 12 ? 1 : 3].id });
+        if (i % 5 === 0) push("TO");
+        if (i % 9 === 0) push("STL");
+        if (i % 19 === 0) push("BLK");
+        if (i % 6 === 1) push(i % 4 === 1 ? "FT+" : "FT-");
+        if (i % 2 === 1) {
+          let d = i % 7 === 0 ? 3 : 2;
+          if (j === 2 && i % 3 === 0) d = 3;
+          push("opp", { d, p: null });
+          op += d;
+        }
+      }
+      db.games.push({
+        id: uid(),
+        tid,
+        players: structuredClone(t.players),
+        period: 4,
+        done: true,
+        date: "2026-12-" + ["01", "04", "08", "12"][j],
+        opp: ["Storm", "Tigers", "Hawks", "Lions"][j],
+        op,
+        events,
+      });
+    }
+  }
+  gid = null;
+  save();
+  go("Home");
+}
+
+let athleteId = "",
+  spanN = 0,
+  metric = 0,
+  originTab = "Home";
+function inspectPlayer(id) {
+  if (tab !== "Player") originTab = tab;
+  athleteId = id;
+  spanN = metric = 0;
+  go("Player");
+  globalThis.scrollTo?.(0, 0);
+}
+function playerData(t, gs) {
+  let finals = gs
+    .filter((g) => g.done)
+    .reverse()
+    .sort((a, b) => b.date.localeCompare(a.date));
+  return {
+    name: t.name,
+    season: t.season,
+    people: seasonPlayers(finals).map((old) => {
+      let { id, name, num } = t.players.find((p) => p.id === old.id) || old;
+      let games = finals
+        .filter((g) => g.players.some((p) => p.id === id))
+        .map((g) => {
+          let events = g.events.filter((e) => e.p === id);
+          return {
+            date: g.date,
+            opp: g.opp,
+            events: events.map(({ k, m, v, x, y }) => ({ k, m, v, x, y })),
+          };
+        });
+      return { id, name, num, games };
+    }),
+  };
+}
+function summary(games) {
+  let a = stats(games.flatMap((g) => g.events)),
+    n = games.length;
+  let [fg, fga] = a[1].split("/").map(Number),
+    three = Number(a[2].split("/")[0]);
+  return {
+    a,
+    means: [a[0], a[4] + a[5], a[6], a[7], a[8], a[9]].map((v) =>
+      n ? v / n : 0,
+    ),
+    eff: fga ? (((fg + 0.5 * three) / fga) * 100).toFixed(1) + "%" : "—",
+    ratio: a[9] ? (a[6] / a[9]).toFixed(2) : "—",
+  };
+}
+function explorer(data, viewer = false) {
+  let p = data.people.find((x) => x.id === athleteId) || data.people[0];
+  if (!p) return "<p>Add a player to begin.</p>";
+  let all = p.games,
+    games = spanN ? all.slice(0, spanN) : all,
+    n = games.length;
+  let prev =
+    spanN && all.length >= 2 * spanN
+      ? summary(all.slice(spanN, 2 * spanN))
+      : null;
+  let { a, means, eff, ratio } = summary(games);
+  let names = ["PTS", "REB", "AST", "STL", "BLK", "TO"];
+  let heading = `<div class="profileHead">${viewer ? "" : portrait(p)}<div><small>${esc(data.name)} · ${esc(data.season)}</small><h1>${esc(p.name)} <small>#${esc(p.num)}</small></h1></div>
+ <select aria-label="Select athlete" onchange="athleteId=this.value;render()">${data.people.map((x) => `<option value="${x.id}" ${p.id === x.id ? "selected" : ""}>#${esc(x.num)} ${esc(x.name)}</option>`).join("")}</select></div>`;
+  if (!n) return heading + "<p>No finalized games for this player yet.</p>";
+  let delta = (i) => {
+    if (!prev) return "";
+    let d = Number((means[i] - prev.means[i]).toFixed(1));
+    return `<small style="color:${!d ? "#bbb" : (i === 5 ? d < 0 : d > 0) ? "#60dfa7" : "#ff9393"}">${d > 0 ? "+" : ""}${d.toFixed(1)}</small>`;
+  };
+  let chronological = [...games].reverse(),
+    vals = chronological.map((g) => summary([g]).means[metric]),
+    peak = Math.max(...vals, 1);
+  let log = games
+    .map((g) => {
+      let s = summary([g]);
+      return `<tr><td>${esc(g.date)} · ${esc(g.opp)}</td>${[...s.means, ...s.a.slice(1, 4), s.a[4], s.a[5], s.a[10]].map((x) => "<td>" + x + "</td>").join("")}</tr>`;
+    })
+    .join("");
+  let shots = games.flatMap((g) => g.events).filter((e) => e.k === "shot");
+  return (
+    heading +
+    `<div class="ranges">${[0, 3, 5, 10].map((k) => `<button aria-pressed="${spanN === k}" onclick="spanN=${k};render()">${k ? "Last " + k : "Season"}</button>`).join("")}</div>
+ <p><small>${n} finalized rostered game${n === 1 ? "" : "s"} · Includes games with no recorded stats.</small></p>
+ <h2>Per game</h2><div class="statPicks">${names.map((k, i) => `<button aria-pressed="${metric === i}" onclick="metric=${i};render()"><small>${k}</small><strong>${means[i].toFixed(1)}</strong>${delta(i)}</button>`).join("")}</div>
+ <p><small>${prev ? "Changes vs. previous " + spanN + " rostered games. Fewer turnovers is better." : spanN ? "A comparison needs " + spanN * 2 + " rostered games." : "Choose a shorter range to compare with the previous stretch."}</small></p>
+ <h2>${names[metric]} by game</h2>
+ <div class="plot"><div style="min-width:${vals.length * 55}px">${vals.map((v, i) => `<div title="${esc(chronological[i].opp)}"><b>${v}</b><i style="height:${(v * 94) / peak}px"></i><small>${esc(chronological[i].date.slice(5))}</small></div>`).join("")}</div></div>
+ <section><h2>Shooting & ball control</h2>${tiles([
+   ["FG · " + a[1], pct(a[1])],
+   ["3PT · " + a[2], pct(a[2])],
+   ["FT · " + a[3], pct(a[3])],
+   ["Effective FG", eff],
+   ["AST / TO", ratio],
+   ["Off. rebounds", a[4]],
+   ["Def. rebounds", a[5]],
+   ["Fouls", a[10]],
+ ])}<p><small>Effective FG gives extra credit for threes. Rebounds and fouls here are totals. A dash means no attempts or no turnovers.</small></p></section>
+ <h2>Game log</h2><div class="scroll"><table><tr>${["Opponent", ...names, "FG", "3PT", "FT", "OREB", "DREB", "PF"].map((h) => "<th>" + h + "</th>").join("")}</tr>${log}</table></div>
+ ${shots.length ? `<section><h2>Shot chart · ${shots.length} attempts</h2><button onclick="mode=mode==='dots'?'zones':'dots';render()">${mode === "dots" ? "Zone efficiency" : "Shot locations"}</button><div style="max-width:530px">${court(shots, false)}</div></section>` : ""}`
+  );
+}
+function renderViewer(t, gs) {
+  $("nav").innerHTML = only
+    ? ""
+    : ["Home", "Schedule", "Season analytics"]
+        .map(
+          (x, i) =>
+            `<button onclick="go('${x}')" class="${tab === x ? "on" : ""}">${["Home", "Games", "Stats"][i]}</button>`,
+        )
+        .join("");
+  let data = playerData(t, gs);
+  if (only || tab === "Player") {
+    $("app").innerHTML = explorer(data, true);
+  } else if (tab === "Home") {
+    $("app").innerHTML = hub(t, gs);
+  } else if (tab === "Live game" && game()) {
+    let g = game();
+    $("app").innerHTML =
+      `<button onclick="go('Schedule')">← Games</button><h2>${esc(g.opp)} · ${stats(g.events)[0]} – ${g.op}</h2>${table(g.players, g.events, true)}${controls(g.players)}${court(g.events, false)}`;
+  } else if (tab === "Schedule") {
+    $("app").innerHTML = gs.length
+      ? [...gs]
+          .reverse()
+          .map(
+            (g) =>
+              `<button class="match" onclick="openGame('${g.id}')">${esc(g.date)} · ${esc(g.opp)} · ${stats(g.events)[0]} – ${g.op}</button>`,
+          )
+          .join("")
+      : "No final scores yet.";
+  } else {
+    let es = gs.flatMap((g) => g.events),
+      ps = seasonPlayers(gs);
+    $("app").innerHTML =
+      seasonSummary(es, gs.length) +
+      table(ps, es, true) +
+      controls(ps) +
+      court(es, false);
+  }
+}
+function render() {
+  let t = team(),
+    g = game(),
+    gs = db.games.filter((g) => g.tid === tid);
+  brand(t);
+  if (reader) return renderViewer(t, gs);
+  pipe?.postMessage({ type: "immersive", value: tab === "Live game" && !!g });
+  $("nav").innerHTML = t
+    ? ["Home", "Schedule", "Teams", "Season analytics"]
+        .map(
+          (x, i) =>
+            `<button class="${tab === x ? "on" : ""}" onclick="go('${x}')">${["Home", "Games", "Team", "Stats"][i]}</button>`,
+        )
+        .join("")
+    : "";
+  let h = `<label class="switcher"><select aria-label="Switch team and season" onchange="changeTeam(this.value)">${db.teams.map((t) => `<option value="${t.id}" ${t.id === tid ? "selected" : ""}>${esc(t.name)} · ${esc(t.season)}</option>`).join("")}</select></label>`;
+  if (db.teams.length < 2) h = "";
+  if (tab === "Player" && t) {
+    h += `<button onclick="go(originTab)">← Back</button>${explorer(playerData(t, gs))}`;
+  } else if (tab === "Home" && t)
+    h +=
+      hub(t, gs) +
+      (t.sample && !t.seeded
+        ? '<button onclick="demoHome()">Load fictional season</button>'
+        : "");
+  else if (tab === "Teams" || !t) {
+    if (!t) h += "<h1>Set up Courtside</h1>";
+    else
+      h +=
+        customize(t) + '<button onclick="exportData()">Back up data</button>';
+    h += `<section><h2>Create team / season</h2><input id="tn" placeholder="Team name"><input id="season" placeholder="2026–27"><button onclick="addTeam()" class="primary">Create</button></section>`;
+    if (t)
+      h += `<section><h2>Roster</h2><input id="num" placeholder="Jersey #" size="5"><input id="pn" placeholder="Player name"><button onclick="addPlayer()">Add player</button><button class="primary" onclick="go('Schedule')">Schedule →</button>${t.players.map((p) => `${rosterRow(p)}`).join("")}</section>`;
+  } else if (!t) h += "<section>Create a team first.</section>";
+  else if (tab === "Schedule") {
+    h += `<section><h2>New game</h2><input id="opp" placeholder="Opponent"><input id="date" type="date" value="${new Date().toLocaleDateString("sv-SE")}"><button onclick="newGame()">Start game</button></section><section><h2>Game history</h2>${gs.map((g) => `<p>${esc(g.date)} · vs ${esc(g.opp)} · ${stats(g.events)[0]}–${g.op} · ${g.done ? "Final" : "In progress"} <button onclick="openGame('${g.id}')">Open</button></p>`).join("")}</section>`;
+  } else if (tab === "Live game") {
+    if (!g) h += "<section>Start or open a game from Schedule.</section>";
+    else h = live(g);
+  } else {
+    let final = gs.filter((g) => g.done),
+      es = final.flatMap((g) => g.events),
+      ps = seasonPlayers(final),
+      wins = final.filter((g) => stats(g.events)[0] > g.op).length,
+      loss = final.filter((g) => stats(g.events)[0] < g.op).length;
+    h += `<section><h2>Season overview</h2>${seasonSummary(es, final.length)}<div class="score">${wins}–${loss}</div><p>${final.length} completed games · ${final.length ? (stats(es)[0] / final.length).toFixed(1) : "—"} PPG</p><h2>Player stats</h2><p>Tap a player for game trends.</p>${table(ps, es, true)}<button onclick="exportSeason()">Export CSV</button></section><section><h2>Season shot chart</h2>${controls(ps)}${court(es, false)}</section>`;
+  }
+  $("app").innerHTML = h;
+}
+window.addEventListener("message", (e) => {
+  if (e.source !== parent || !e.ports[0]) return;
+  pipe?.close();
+  pipe = e.ports[0];
+  preview = e.data.mode === "sample";
+  reader = e.data.mode === "viewer";
+  only = e.data.athlete || "";
+  db = e.data.book || { teams: [], games: [] };
+  tid = db.teams.find((t) => t.id === db.active)?.id || db.teams[0]?.id;
+  if (preview) {
+    showcase();
+    return;
+  }
+  athleteId = only;
+  render();
+  pipe.onmessage = ({ data }) => {
+    if (!reader) return;
+    db = data;
+    if (gid && !game()) {
+      gid = null;
+      tab = "Schedule";
+    }
+    render();
+  };
+});

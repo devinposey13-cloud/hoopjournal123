@@ -240,7 +240,7 @@ export function Navigation({
                   className="flex items-center gap-3 px-3 py-2.5 cursor-pointer"
                 >
                   <Users className="w-4 h-4" aria-hidden="true" />
-                  <span>Team Mode</span>
+                  <span>Legacy Team Mode</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => handleMoreItemClick({ id: 'settings' as Tab, label: 'Settings', icon: Settings })}
