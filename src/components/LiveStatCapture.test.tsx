@@ -32,6 +32,7 @@ const court = () => document.querySelector('[data-testid="shot-court"]')!;
 const points = () => document.querySelector('[data-testid="live-points"]')!.textContent;
 const split = (k: string) => document.querySelector(`[data-testid="split-${k}"]`)!.textContent;
 const pins = (kind: string) => court().querySelectorAll(`[data-shot="${kind}"]`).length;
+const value = () => document.querySelector('[data-testid="shot-value"]')?.textContent?.trim();
 const stored = () => JSON.parse(localStorage.getItem(KEY)!);
 
 beforeEach(() => {
@@ -55,7 +56,7 @@ describe('My Game live capture with the shot chart', () => {
     expect(pins('pending')).toBe(1);
     expect(points()).toBe('0');
     expect(split('2pt')).toBe('0/0 (0%)');
-    expect(document.body.textContent).toContain('Looks like a 2');
+    expect(value()).toBe('2PT');
 
     const made = byText('● Made');
     await click(made);
@@ -66,21 +67,18 @@ describe('My Game live capture with the shot chart', () => {
     expect(pins('pending')).toBe(0);
   });
 
-  it('lets the player override the suggestion, and asks when the spot is on the line', async () => {
+  it('lets the spot alone decide 2 or 3, with nothing to choose and no question on the line', async () => {
     await show();
-    await click(court(), { clientX: 250, clientY: 100 });
-    await click(byText('3PT'));
+    await click(court(), { clientX: 250, clientY: 245 }); // just inside the arc
+    expect(value()).toBe('2PT');
+    expect(byText('3PT')).toBeUndefined();
+    expect((byText('● Made') as HTMLButtonElement).disabled).toBe(false);
+    await click(court(), { clientX: 250, clientY: 255 }); // just outside it
+    expect(value()).toBe('3PT');
     await click(byText('✕ Miss'));
     expect(split('3pt')).toBe('0/1 (0%)');
     expect(split('2pt')).toBe('0/0 (0%)');
     expect(pins('missed')).toBe(1);
-
-    await click(court(), { clientX: 250, clientY: 250 });
-    expect(document.body.textContent).toContain('Too close to the line to call');
-    expect((byText('● Made') as HTMLButtonElement).disabled).toBe(true);
-    await click(byText('2PT'));
-    await click(byText('● Made'));
-    expect(points()).toBe('2');
   });
 
   it('cancelling a tapped spot leaves every number alone', async () => {
@@ -92,27 +90,75 @@ describe('My Game live capture with the shot chart', () => {
     expect(split('3pt')).toBe('0/0 (0%)');
   });
 
-  it('keeps one-tap entry without a location and never draws a pin for it', async () => {
+  it('has no standalone 2PT or 3PT Made/Miss buttons: a field goal needs a court tap', async () => {
     await show();
-    await click(byLabel('2PT Made'));
-    await click(byLabel('3PT Miss'));
-    await click(byLabel('FT Made'));
+    for (const label of ['2PT Made', '2PT Miss', '3PT Made', '3PT Miss']) expect(byLabel(label)).toBeNull();
+    expect(byText('● Made')).toBeUndefined(); // nothing to confirm until the court is tapped
+    await click(court(), { clientX: 250, clientY: 100 });
+    expect([...document.querySelectorAll('button')].filter((b) => /Made|Miss/.test(b.textContent ?? '') && !/^FT /.test(b.textContent ?? '')).length).toBe(2);
+  });
+
+  it('counts a made 2, a missed 3 and a made 3 once each, with the totals kept', async () => {
+    await show();
+    await click(court(), { clientX: 250, clientY: 100 });
+    await click(byText('● Made'));
+    await click(court(), { clientX: 250, clientY: 300 });
+    expect(value()).toBe('3PT');
+    await click(byText('✕ Miss'));
+    await click(court(), { clientX: 60, clientY: 330 });
+    await click(byText('● Made'));
+    expect(points()).toBe('5');
+    expect(split('2pt')).toBe('1/1 (100%)');
+    expect(split('3pt')).toBe('1/2 (50%)');
+    expect(pins('made')).toBe(2);
+    expect(pins('missed')).toBe(1);
+  });
+
+  it('moving a tapped spot counts nothing, and the shot is counted where it ended up', async () => {
+    await show();
+    await click(court(), { clientX: 250, clientY: 100 }); // a 2
+    await click(court(), { clientX: 250, clientY: 300 }); // moved out to a 3
+    expect(pins('pending')).toBe(1);
+    expect(points()).toBe('0');
+    expect(split('2pt')).toBe('0/0 (0%)');
+    expect(split('3pt')).toBe('0/0 (0%)');
+    await click(byText('● Made'));
     expect(points()).toBe('3');
-    expect(split('3pt')).toBe('0/1 (0%)');
-    expect(split('ft')).toBe('1/1 (100%)');
-    expect(pins('made') + pins('missed')).toBe(0);
+    expect(split('3pt')).toBe('1/1 (100%)');
+    expect(split('2pt')).toBe('0/0 (0%)');
+    expect(pins('made')).toBe(1);
+  });
+
+  it('free throws are entered without the court and never draw a pin', async () => {
+    await show();
+    await click(byLabel('FT Made'));
+    await click(byLabel('FT Miss'));
+    expect(points()).toBe('1');
+    expect(split('ft')).toBe('1/2 (50%)');
+    expect(pins('made') + pins('missed') + pins('pending')).toBe(0);
   });
 
   it('undo removes the attempt and its pin together and leaves the rest', async () => {
     await show();
-    await click(byLabel('2PT Made'));
+    await click(byLabel('FT Made'));
     await click(court(), { clientX: 250, clientY: 300 });
     await click(byText('● Made'));
-    expect(points()).toBe('5');
+    expect(points()).toBe('4');
     await click(byLabel('Undo last action'));
-    expect(points()).toBe('2');
+    expect(points()).toBe('1');
     expect(pins('made')).toBe(0);
-    expect(split('2pt')).toBe('1/1 (100%)');
+    expect(split('3pt')).toBe('0/0 (0%)');
+    expect(split('ft')).toBe('1/1 (100%)');
+  });
+
+  it('undo with a spot still waiting leaves that spot uncounted', async () => {
+    await show();
+    await click(byLabel('FT Made'));
+    await click(court(), { clientX: 250, clientY: 100 });
+    await click(byLabel('Undo last action'));
+    expect(points()).toBe('0');
+    expect(split('2pt')).toBe('0/0 (0%)');
+    expect(pins('made') + pins('missed')).toBe(0);
   });
 
   it('saves and resumes the pins with the stats, and sends them once when the game is saved', async () => {

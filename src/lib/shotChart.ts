@@ -4,8 +4,6 @@
 
 /** Court drawing units, the same half-court Courtside draws (tenths of a foot). */
 export const COURT = { w: 500, h: 420, hoopX: 250, hoopY: 52.5, arc: 197.5 } as const;
-/** A tap this close to the three-point line is too close to call. */
-export const LINE_MARGIN = 12;
 export const MAX_SHOTS = 300;
 
 /** A spot on the court, as a share of its width and height (0 to 1). */
@@ -29,12 +27,10 @@ export function spotFromPoint(
   return validSpot(spot) ? spot : null;
 }
 
-/** 2 or 3 when the spot is clearly one side of the line; null when it is too close to call. */
+/** The spot alone decides, the way Courtside does: beyond the arc is a 3, anything else a 2. Null only for a spot off the court. */
 export function suggestPoints(spot: { x: number; y: number }): 2 | 3 | null {
   if (!validSpot(spot)) return null;
-  const gap = Math.hypot(spot.x * COURT.w - COURT.hoopX, spot.y * COURT.h - COURT.hoopY) - COURT.arc;
-  if (Math.abs(gap) < LINE_MARGIN) return null;
-  return gap > 0 ? 3 : 2;
+  return Math.hypot(spot.x * COURT.w - COURT.hoopX, spot.y * COURT.h - COURT.hoopY) > COURT.arc ? 3 : 2;
 }
 
 export function newShotId(): string {

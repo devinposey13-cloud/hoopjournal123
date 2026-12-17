@@ -13,6 +13,10 @@ export default {
       },
     },
     extend: {
+      screens: {
+        // A phone held sideways: much wider than tall.
+        widescreen: { raw: "(min-aspect-ratio: 2/1)" },
+      },
       fontFamily: {
         sans: ['Helvetica Neue', 'Arial', 'sans-serif'],
       },

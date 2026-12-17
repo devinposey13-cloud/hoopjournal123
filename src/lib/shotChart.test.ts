@@ -12,13 +12,13 @@ describe('shot locations', () => {
     expect(spotFromPoint(260, 125, { ...rect, width: 0 })).toBeNull();
   });
 
-  it('suggests 2 or 3 only when the spot is clearly one side of the line', () => {
+  it('lets the spot alone decide: beyond the arc is a 3, anything else a 2, as in Courtside', () => {
     expect(suggestPoints({ x: 0.5, y: 100 / 420 })).toBe(2);
     expect(suggestPoints({ x: 0.5, y: 300 / 420 })).toBe(3);
-    // 250 is exactly on the arc straight out from the hoop; a foot either side is still too close.
-    expect(suggestPoints({ x: 0.5, y: 250 / 420 })).toBeNull();
-    expect(suggestPoints({ x: 0.5, y: 240 / 420 })).toBeNull();
-    expect(suggestPoints({ x: 0.5, y: 260 / 420 })).toBeNull();
+    // 250 is exactly on the arc straight out from the hoop: on it or inside is a 2.
+    expect(suggestPoints({ x: 0.5, y: 250 / 420 })).toBe(2);
+    expect(suggestPoints({ x: 0.5, y: 240 / 420 })).toBe(2);
+    expect(suggestPoints({ x: 0.5, y: 260 / 420 })).toBe(3);
     expect(suggestPoints({ x: 2, y: 0.5 })).toBeNull();
   });
 

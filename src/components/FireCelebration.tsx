@@ -122,7 +122,8 @@ export function FireCelebration({ show, onComplete }: FireCelebrationProps) {
       style={{ background: 'radial-gradient(circle, rgba(255,100,0,0.2) 0%, transparent 70%)' }}
     >
       <div className="w-64 h-80">
-        <Canvas camera={{ position: [0, 0, 5], fov: 50 }}>
+        {/* The animation must never swallow a tap meant for the court or a stat button. */}
+        <Canvas camera={{ position: [0, 0, 5], fov: 50 }} style={{ pointerEvents: 'none' }}>
           <ambientLight intensity={0.5} />
           <FireParticles count={150} />
           <GlowSphere />

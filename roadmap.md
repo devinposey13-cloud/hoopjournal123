@@ -46,3 +46,10 @@
 - [x] My Game live stats capture redesign in the Courtside scorer arrangement for one personal player: compact header, tappable half-court (tap spot, then Made/Miss, 2/3 suggestion with override), large core controls, portrait and landscape layouts; keep every existing stat, undo, photo, save/resume/offline and old sessions; chart locations stored on the attempt (additive, draft-only if schema work is needed); becomes the default only after parity
   - Landscape-first (owner clarification): court in the centre, all current stat controls in two side columns, compact top line (player/opponent, points/period, camera, undo), every stat visible without scrolling in landscape; rotate hint plus a usable compact portrait fallback; no forced rotation; Courtside layout unchanged
   - Done and checked with made-up games in tests and a browser (667x375, 844x390, 375x667, 390x844, 1024x768, 768x1024, desktop). Not checked: a physical phone, the photo upload, and adding pins to an already-saved game via Resume Live Stats (rule unit-tested only).
+
+## My Game live capture: court left, stats right (this draft only)
+
+- [x] Sideways: court about 55% on the left with one Made/Miss pair, every other stat on the right; upright fallback with the court on top.
+- [x] Field goals only by tapping the court; the spot alone decides 2 or 3 (owner's choice); standalone 2PT/3PT Made/Miss buttons removed everywhere; FT Made/Miss kept.
+- [x] Checked with the made-up player at 844x390, 667x375, tablet and upright: made 2, missed 3, made 3, free throws, move/cancel/undo, rotation, save and reload.
+- [ ] Not accepted, merged or published: waiting on the owner's review.

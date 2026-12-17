@@ -42,7 +42,15 @@ export function ShotCourt({ shots, pending, onPlace, className }: ShotCourtProps
       tabIndex={onPlace ? 0 : undefined}
       onKeyDown={move}
       onClick={onPlace ? (e) => {
-        const rect = ref.current?.getBoundingClientRect();
+        const box = ref.current?.getBoundingClientRect();
+        // The drawing is centred in its box at its own shape; taps beside it miss the court.
+        const scale = box ? Math.min(box.width / COURT.w, box.height / COURT.h) : 0;
+        const rect = box && {
+          left: box.left + (box.width - COURT.w * scale) / 2,
+          top: box.top + (box.height - COURT.h * scale) / 2,
+          width: COURT.w * scale,
+          height: COURT.h * scale,
+        };
         const spot = rect && spotFromPoint(e.clientX, e.clientY, rect);
         if (spot) onPlace(spot);
       } : undefined}
@@ -50,7 +58,7 @@ export function ShotCourt({ shots, pending, onPlace, className }: ShotCourtProps
       style={onPlace ? { touchAction: 'none' } : undefined}
       className={cn('block h-full w-full select-none rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary', onPlace && 'cursor-crosshair', className)}
     >
-      <rect width={COURT.w} height={COURT.h} fill="hsl(var(--card))" />
+      <rect data-court-area width={COURT.w} height={COURT.h} fill="hsl(var(--card))" />
       <rect x="190" width="120" height="190" fill="hsl(var(--muted))" />
       <g fill="none" stroke={line} strokeWidth="2.4" opacity=".8">
         <rect x="1" y="1" width={COURT.w - 2} height={COURT.h - 2} />
