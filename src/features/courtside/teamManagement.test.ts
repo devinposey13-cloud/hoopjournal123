@@ -70,11 +70,40 @@ describe("Courtside team management", () => {
   });
   it("read-only viewers have no management controls and cannot invoke them", () => {
     const f = fixture(true); try {
-      expect(f.w.document.body.textContent).not.toContain("Save team name");
+      expect(f.w.document.body.textContent).not.toContain("Save team details");
       expect(f.w.document.body.textContent).not.toContain("Delete player");
       expect(f.w.document.body.textContent).not.toContain("Delete team");
       f.run("renameTeam();deletePlayer('p1');deleteTeam()");
       expect(f.get()).toEqual(book);
+    } finally { f.close(); }
+  });
+  it("creates another season of the same team and switches between isolated rosters and games", () => {
+    const f = fixture(); try {
+      (f.w.document.getElementById("tn") as HTMLInputElement).value = "Test Falcons";
+      (f.w.document.getElementById("season") as HTMLInputElement).value = "2027–28";
+      f.run("addTeam()");
+      const next = f.get();
+      expect(next.teams).toHaveLength(3);
+      expect(next.teams[2]).toMatchObject({ name: "Test Falcons", season: "2027–28", players: [] });
+      expect(next.games).toEqual(book.games);
+      expect(next.active).toBe(next.teams[2].id);
+      expect(f.w.document.getElementById("app")?.textContent).toContain("Test Falcons · 2027–28");
+      f.run("changeTeam('first');go('Teams')");
+      expect(f.get().active).toBe("first");
+      expect(f.w.document.getElementById("app")?.textContent).toContain("Alex Reed");
+      expect(f.get().teams[2].players).toEqual([]);
+    } finally { f.close(); }
+  });
+  it("updates a season label without moving or merging team records", () => {
+    const f = fixture(); try {
+      (f.w.document.getElementById("team-season") as HTMLInputElement).value = "2025–26";
+      f.run("renameTeam()");
+      expect(f.get().teams[0].season).toBe("2025–26");
+      expect(f.get().teams[1]).toEqual(book.teams[1]);
+      expect(f.get().games).toEqual(book.games);
+      (f.w.document.getElementById("team-season") as HTMLInputElement).value = "";
+      f.run("renameTeam()");
+      expect(f.get().teams[0].season).toBe("2025–26");
     } finally { f.close(); }
   });
 });

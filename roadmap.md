@@ -3,8 +3,9 @@
 ## Team management
 - [x] Add team-name editing and confirmed roster removal; preserve recorded games and read-only access.
 - [x] Add confirmed team deletion including roster, schedule and saved games, per the owner's choice.
-- [ ] Clear deleted teams' sharing access through the existing owner-protected save.
-- [ ] Verify team management in tests and the browser at desktop and mobile sizes.
+- [x] Clear deleted teams' sharing access through the existing owner-protected save.
+- [x] Keep multiple teams and yearly seasons separate, with clearly labelled name/season creation, editing and switching.
+- [x] Verify team management: all 102 Courtside tests passed; fictional-team browser checks passed at desktop, phone and iPad sizes; disposable PostgreSQL checks confirmed revision protection, sharing cleanup and other-team/coach isolation. Physical installed devices not checked.
 
 ## Live quarter controls
 - [x] Add visible Q1–Q4 navigation and a confirmed End game action without leaving live stats.

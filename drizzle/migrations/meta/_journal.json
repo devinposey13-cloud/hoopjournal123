@@ -50,6 +50,13 @@
       "when": 1797488062903,
       "tag": "0006_games_shot_chart",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797497738561,
+      "tag": "0007_courtside_deleted_team_access_cleanup",
+      "breakpoints": true
     }
   ]
 }

@@ -189,9 +189,13 @@ function addImportedPlayers(rows) {
   pipe?.postMessage({ type: "roster-added", added, skipped: rows.length - added });
 }
 function addTeam() {
+  if (reader || preview) return;
   let n = $("tn").value.trim(),
     s = $("season").value.trim();
-  if (!n || !s) return;
+  if (!n || !s || n.length > 60 || s.length > 24) {
+    $("create-team-error").textContent = "Enter a team name (up to 60 characters) and season (up to 24 characters).";
+    return;
+  }
   let t = { id: uid(), name: n, season: s, players: [] };
   db.teams.push(t);
   gid = pid = null;
@@ -222,11 +226,17 @@ function renameTeam() {
   const t = team();
   if (reader || preview || !t) return;
   const name = $("team-name").value.trim();
+  const season = $("team-season").value.trim();
   if (!name || name.length > 60) {
     $("team-name-error").textContent = "Enter a team name between 1 and 60 characters.";
     return;
   }
+  if (!season || season.length > 24) {
+    $("team-name-error").textContent = "Enter a season between 1 and 24 characters.";
+    return;
+  }
   t.name = name;
+  t.season = season;
   save();
   render();
 }
@@ -936,7 +946,7 @@ function badge(t) {
       )}</div>`;
 }
 function customize(t) {
-  return `<section><h2>Team identity</h2><div class="row">${badge(t)}<div><b>${esc(t.name)}</b><label>Upload logo <input type="file" accept="image/png,image/jpeg,image/webp" onchange="uploadBadge(this.files[0])"></label>${t.logo ? '<button onclick="delete team().logo;save();render()">Remove logo</button>' : ""}</div></div>${preview ? "" : `<div class="team-name-editor"><label for="team-name">Team name</label><div><input id="team-name" maxlength="60" value="${esc(t.name)}" aria-describedby="team-name-error" onkeydown="if(event.key==='Enter'){event.preventDefault();renameTeam()}"><button onclick="renameTeam()">Save team name</button></div><small id="team-name-error" role="status"></small></div>`}<p>Team theme</p>${Object.entries(
+  return `<section><h2>Team identity</h2><div class="row">${badge(t)}<div><b>${esc(t.name)} · ${esc(t.season)}</b><label>Upload logo <input type="file" accept="image/png,image/jpeg,image/webp" onchange="uploadBadge(this.files[0])"></label>${t.logo ? '<button onclick="delete team().logo;save();render()">Remove logo</button>' : ""}</div></div>${preview ? "" : `<div class="team-name-editor"><label for="team-name">Team name</label><input id="team-name" maxlength="60" value="${esc(t.name)}" aria-describedby="team-name-error" onkeydown="if(event.key==='Enter'){event.preventDefault();renameTeam()}"><label for="team-season">Season</label><div><input id="team-season" maxlength="24" value="${esc(t.season)}" aria-describedby="team-name-error" onkeydown="if(event.key==='Enter'){event.preventDefault();renameTeam()}"><button onclick="renameTeam()">Save team details</button></div><small id="team-name-error" role="status"></small></div>`}<p>Team theme</p>${Object.entries(
     themes,
   )
     .map(
@@ -1707,7 +1717,7 @@ function render() {
     else
       h +=
         customize(t) + '<button onclick="exportData()">Back up data</button>';
-    h += `<section><h2>Create team / season</h2><input id="tn" placeholder="Team name"><input id="season" placeholder="2026–27"><button onclick="addTeam()" class="primary">Create</button></section>`;
+    h += `<section><h2>Create team / season</h2><p>Add another team, or a new season for the same team. Each keeps its own roster, schedule and games.</p><label for="tn">New team name</label><input id="tn" maxlength="60" placeholder="Team name" aria-describedby="create-team-error"><label for="season">New team season</label><input id="season" maxlength="24" placeholder="2026–27" aria-describedby="create-team-error"><button onclick="addTeam()" class="primary">Create</button><small id="create-team-error" role="status"></small></section>`;
     if (t)
       h += `<section><h2>Roster</h2><input id="num" placeholder="Jersey #" size="5"><input id="pn" placeholder="Player name"><button onclick="addPlayer()">Add player</button>${preview ? "" : '<button onclick="importRoster()">Import roster from photo</button>'}${t.players.map((p) => `${rosterRow(p)}`).join("")}</section>`;
     if (t && !preview)
