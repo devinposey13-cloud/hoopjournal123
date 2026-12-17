@@ -1,5 +1,11 @@
 # Courtside Staging
 
+## School / AAU or Club team field (this draft only)
+- [x] Load the owner's full school list as the source: 37,622 unique schools, 50 states + DC, 10 MPSC 2026-27 members, ids kept as text.
+- [x] Add the School / AAU or Club name field to both create-team forms, with "Use [typed name]" always available and club search honestly labelled unavailable.
+- [x] Verify: Courtside tests pass; browser walkthroughs with made-up coaches at desktop (keyboard), phone and iPad sizes (taps), including an unreachable school list. Physical devices not checked.
+- [ ] Not accepted, merged or published: waiting on the owner's review.
+
 ## Team management
 - [x] Add team-name editing and confirmed roster removal; preserve recorded games and read-only access.
 - [x] Add confirmed team deletion including roster, schedule and saved games, per the owner's choice.

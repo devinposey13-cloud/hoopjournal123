@@ -124,6 +124,14 @@ export function Frame(props: Props) {
             });
           if (data.type === "schedule-added" && now.mode === "coach") now.scheduleAdded?.(Number(data.added) || 0, Number(data.skipped) || 0);
           if (data.type === "roster-added" && now.mode === "coach") now.rosterAdded?.(Number(data.added) || 0, Number(data.skipped) || 0);
+          // The school field in the team form. The frame cannot load anything itself, so the
+          // host looks the name up in the school list and hands back only name, city and state.
+          if (data.type === "school-search" && now.mode === "coach" && typeof data.q === "string" && Number.isFinite(data.id)) {
+            const reply = (result: object) => port1.postMessage({ schoolResults: { id: data.id, ...result } });
+            void import("./schoolDirectory")
+              .then((m) => m.suggestSchools(data.q.slice(0, 60)))
+              .then((items) => reply({ items }), () => reply({ error: true }));
+          }
           if (data.type === "my-game" && now.mode === "viewer") now.exploreMyGame?.();
           if (data.type === "link-profile" && now.mode === "viewer") now.linkProfile?.();
           if (data.type === "save" && props.mode === "coach")

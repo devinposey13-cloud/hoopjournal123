@@ -64,3 +64,93 @@
     width: 100%;
   }
 }
+/* School / AAU or Club picker in the team name field (setup and Teams). */
+#app .org-type {
+  display: flex;
+  gap: .4rem;
+  margin: 0 0 .45rem;
+}
+#app .org-type button {
+  min-height: 44px;
+  margin: 0;
+  padding: 0 .9rem;
+  border-radius: 999px;
+  font-weight: 700;
+}
+#app .org-type button[aria-pressed="true"] {
+  background: var(--hj-primary);
+  border-color: var(--hj-primary);
+  color: var(--hj-primary-foreground);
+}
+#app .org-status {
+  margin: .35rem 0 0;
+  font-size: .85rem;
+  color: var(--hj-muted-foreground);
+}
+#app .org-status:empty {
+  display: none;
+}
+#app .org-list {
+  margin: .35rem 0 0;
+  max-height: min(21rem, 45vh);
+  overflow-y: auto;
+  border: 1px solid var(--hj-input);
+  border-radius: 10px;
+  background: var(--hj-card);
+}
+#app .org-list [role="option"] {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  padding: .4rem .75rem;
+  border-bottom: 1px solid var(--hj-border);
+  color: var(--hj-foreground);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+#app .org-list [role="option"]:last-child {
+  border-bottom: 0;
+}
+#app .org-list [role="option"] small,
+#app .org-pick small,
+#app .org-linked {
+  display: block;
+  color: var(--hj-muted-foreground);
+  font-weight: 400;
+}
+#app .org-list [role="option"][aria-selected="true"],
+#app .org-list [role="option"]:hover {
+  background: var(--hj-secondary);
+  box-shadow: inset 3px 0 var(--hj-primary);
+}
+#app .org-list .org-use {
+  font-weight: 700;
+}
+#app .org-pick {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  margin: .5rem 0 0;
+}
+#app .org-pick:empty {
+  display: none;
+}
+#app .org-pick span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#app .org-pick .badge {
+  flex: none;
+}
+#app .org-pick button {
+  min-height: 44px;
+  margin: 0;
+}
+#app input[role="combobox"],
+#app .org-list {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 34rem;
+}

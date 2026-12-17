@@ -58,8 +58,7 @@ function showTeamSetup() {
       <h1 id="setup-heading" tabindex="-1">Create your team</h1>
       <p>Start with a name. You can add team colors and a logo later.</p>
       <div class="setup-fields">
-        <label for="setup-name">Team name</label>
-        <input id="setup-name" maxlength="60" required aria-describedby="setup-error" enterkeyhint="next" onkeydown="setupEnter(event, setupTeamDetails)" value="${esc(draft?.name || "")}" placeholder="e.g. Falcons">
+        ${orgField("setup-name", "Team name", draft?.org, draft?.name, "setup-error", "setupTeamDetails")}
         <label for="setup-season">Season</label>
         <input id="setup-season" maxlength="24" required aria-describedby="setup-error" enterkeyhint="next" onkeydown="setupEnter(event, setupTeamDetails)" value="${esc(draft?.season || currentSeason())}">
         <p class="setup-error" id="setup-error" role="alert"></p>
@@ -90,6 +89,184 @@ function showTeamSetup() {
     </div>
   </section>`;
 }
+// School / AAU or Club picker inside the team name field. Suggestions come from the
+// host's school list; this frame only shows them. The name a coach typed can always
+// be used as it is, also when the search is slow, unavailable or offline. Club teams
+// have no directory yet, so they are always typed in.
+const orgs = {};
+let orgSeq = 0;
+const ORG_WAIT = 8000;
+const orgHint = { school: "Start typing your school", club: "e.g. Falcons" };
+const orgMatches = (org, name) => String(name).trim().toLowerCase().startsWith(String(org.name).toLowerCase());
+function orgField(id, label, org, name, errorId, enter) {
+  clearTimeout(orgs[id]?.timer);
+  const pick = org?.key ? { key: org.key, name: org.name, city: org.city, state: org.state } : null;
+  const o = (orgs[id] = { type: org?.type === "club" ? "club" : "school", pick, items: [], active: -1, open: false, state: "", seq: 0, enter });
+  const type = (t, text) => `<button type="button" id="${id}-type-${t}" aria-pressed="${o.type === t}" onclick="orgType('${id}','${t}')">${text}</button>`;
+  return `<label for="${id}">${label}</label>
+    <div class="org-type" role="group" aria-label="Team type">${type("school", "School")}${type("club", "AAU / Club")}</div>
+    <input id="${id}" maxlength="60" required role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-list" aria-describedby="${id}-status ${errorId}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" oninput="orgInput('${id}')" onfocus="orgInput('${id}')" onblur="orgBlur('${id}')" onkeydown="orgKey(event,'${id}')" value="${esc(name || "")}" placeholder="${orgHint[o.type]}">
+    <p class="org-status" id="${id}-status" role="status" aria-live="polite"></p>
+    <div class="org-list" id="${id}-list" role="listbox" aria-label="Schools and typed name" hidden></div>
+    <div class="org-pick" id="${id}-pick">${orgPicked(id)}</div>`;
+}
+function orgPicked(id) {
+  const p = orgs[id]?.pick;
+  return p
+    ? `${badge({ name: p.name })}<span><b>${esc(p.name)}</b><small>${esc(p.city)}, ${esc(p.state)} · from the school list</small></span><button type="button" onclick="orgUnlink('${id}')">Remove</button>`
+    : "";
+}
+// What is saved with the team: the type, and the school's own key only while the
+// team name still starts with that school's name.
+function orgValue(id) {
+  const o = orgs[id];
+  if (!o) return undefined;
+  if (o.pick && !orgMatches(o.pick, $(id)?.value ?? "")) o.pick = null;
+  return o.pick ? { type: "school", ...o.pick } : { type: o.type };
+}
+function orgSay(id, text) {
+  const s = $(id + "-status");
+  if (s && s.textContent !== text) s.textContent = text;
+}
+function orgList(id, open) {
+  const o = orgs[id], el = $(id), list = $(id + "-list");
+  if (!o || !el || !list) return;
+  const text = el.value.trim();
+  o.open = !!open && !!text;
+  o.active = -1;
+  list.hidden = !o.open;
+  el.setAttribute("aria-expanded", String(o.open));
+  el.removeAttribute("aria-activedescendant");
+  if (!o.open) return void (list.innerHTML = "");
+  const row = (i, body, cls = "") => `<div role="option" id="${id}-opt-${i}" class="${cls}" aria-selected="false" onpointerdown="event.preventDefault()" onclick="orgChoose('${id}',${i})">${body}</div>`;
+  list.innerHTML =
+    o.items.map((s, i) => row(i, `<b>${esc(s.name)}</b><small>${esc(s.city)}, ${esc(s.state)}</small>`)).join("") +
+    row(o.items.length, `Use “${esc(text)}”`, "org-use");
+  const n = o.items.length;
+  orgSay(id, {
+    loading: "Searching schools…",
+    done: n ? `${n} ${n === 1 ? "school" : "schools"} found${n >= 8 ? " (first 8 shown — keep typing to narrow)" : ""}. Pick one, or use the name you typed.` : "No school found with that name. You can use the name you typed.",
+    down: "School search is unavailable right now. You can still use the name you typed.",
+    club: "Club search isn’t available yet. Use the name you typed.",
+    short: "Keep typing to search schools, or use the name you typed.",
+  }[o.state] || "");
+}
+function orgInput(id) {
+  const o = orgs[id], el = $(id);
+  if (!o || !el) return;
+  const text = el.value.trim();
+  clearTimeout(o.timer);
+  o.seq = 0;
+  if (o.pick && !orgMatches(o.pick, text)) {
+    o.pick = null;
+    $(id + "-pick").innerHTML = "";
+    orgSay(id, "School link removed because the name changed.");
+  }
+  o.items = [];
+  // A name the coach chose to use as typed is not searched again until it changes.
+  if (o.typed !== text) o.typed = null;
+  // Tapping into the empty field starts loading the school list, so the first search is quick.
+  if (!text && o.type === "school" && !o.warm && pipe && !reader && !preview) {
+    o.warm = true;
+    pipe.postMessage({ type: "school-search", id: 0, q: "" });
+  }
+  if (!text || o.pick || o.typed) return orgList(id, false);
+  if (o.type === "club") o.state = "club";
+  else if (text.length < 2) o.state = "short";
+  else if (reader || preview || !pipe) o.state = "down";
+  else {
+    o.state = "loading";
+    const seq = (o.seq = ++orgSeq);
+    o.timer = setTimeout(() => {
+      pipe.postMessage({ type: "school-search", id: seq, q: text });
+      o.timer = setTimeout(() => {
+        if (o.seq !== seq) return;
+        o.seq = 0;
+        o.state = "down";
+        orgList(id, true);
+      }, ORG_WAIT);
+    }, 150);
+  }
+  orgList(id, true);
+}
+function orgResults(result) {
+  const id = Object.keys(orgs).find((k) => orgs[k].seq && orgs[k].seq === result?.id), o = orgs[id];
+  if (!o || !$(id)) return;
+  clearTimeout(o.timer);
+  o.seq = 0;
+  const text = (v) => (typeof v === "string" ? v.slice(0, 80) : "");
+  o.items = Array.isArray(result.items)
+    ? result.items.slice(0, 8).map((s) => ({ key: text(s?.key), name: text(s?.name).slice(0, 60), city: text(s?.city), state: text(s?.state) })).filter((s) => s.key && s.name)
+    : [];
+  o.state = Array.isArray(result.items) ? "done" : "down";
+  orgList(id, true);
+}
+function orgChoose(id, i) {
+  const o = orgs[id], el = $(id);
+  if (!o || !el) return;
+  const s = o.items[i];
+  clearTimeout(o.timer);
+  o.seq = 0;
+  if (s) {
+    o.pick = s;
+    o.type = "school";
+    el.value = s.name;
+  } else o.pick = null;
+  o.typed = s ? null : el.value.trim();
+  o.items = [];
+  orgList(id, false);
+  $(id + "-pick").innerHTML = orgPicked(id);
+  orgSay(id, s ? `Selected ${s.name} — ${s.city}, ${s.state}. You can still edit the team name.` : `Using “${el.value.trim()}” as typed.`);
+  el.focus();
+}
+function orgUnlink(id) {
+  const o = orgs[id];
+  if (!o) return;
+  o.pick = null;
+  $(id + "-pick").innerHTML = "";
+  orgSay(id, "School link removed. The team name is kept.");
+  $(id).focus();
+}
+function orgType(id, type) {
+  const o = orgs[id], el = $(id);
+  if (!o || !el || !orgHint[type]) return;
+  o.type = type;
+  if (type === "club" && o.pick) {
+    o.pick = null;
+    $(id + "-pick").innerHTML = "";
+  }
+  for (const t of Object.keys(orgHint)) $(`${id}-type-${t}`).setAttribute("aria-pressed", String(t === type));
+  el.placeholder = orgHint[type];
+  el.focus();
+  orgInput(id);
+}
+function orgBlur(id) {
+  setTimeout(() => {
+    if ($(id) && document.activeElement !== $(id)) orgList(id, false);
+  }, 200);
+}
+function orgKey(event, id) {
+  const o = orgs[id];
+  if (!o) return;
+  const n = o.items.length + 1;
+  const mark = (i) => {
+    o.active = i;
+    for (let k = 0; k < n; k++) $(`${id}-opt-${k}`)?.setAttribute("aria-selected", String(k === i));
+    $(id).setAttribute("aria-activedescendant", `${id}-opt-${i}`);
+    $(`${id}-opt-${i}`)?.scrollIntoView?.({ block: "nearest" });
+  };
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    if (!o.open) return orgInput(id);
+    return mark(event.key === "ArrowDown" ? (o.active + 1) % n : (o.active <= 0 ? n : o.active) - 1);
+  }
+  if (event.key === "Escape" && o.open) return orgList(id, false);
+  if (event.key === "Enter" && o.open && o.active >= 0) {
+    event.preventDefault();
+    return orgChoose(id, o.active);
+  }
+  if (o.enter) setupEnter(event, window[o.enter]);
+}
 // The scorebook frame does not allow form submission, so setup uses plain
 // buttons; Enter in a field runs the same handler as that step's main button.
 function setupEnter(event, action) {
@@ -107,7 +284,7 @@ function setupTeamDetails(event) {
     $("setup-error").textContent = "Enter your team name and season.";
     return false;
   }
-  setupDraft = { name, season, players: setupDraft?.players || [], step: 2 };
+  setupDraft = { name, season, org: orgValue("setup-name"), players: setupDraft?.players || [], step: 2 };
   render();
   $("setup-heading")?.focus();
   return false;
@@ -152,8 +329,8 @@ function setupRosterSubmit(event, finish) {
 }
 function finishTeamSetup() {
   if (reader || preview || db.teams.length || setupDraft?.step !== 2) return;
-  const { name, season, players } = setupDraft;
-  const item = { id: uid(), name, season, players: [...players] };
+  const { name, season, players, org } = setupDraft;
+  const item = { id: uid(), name, season, players: [...players], ...(org ? { org } : {}) };
   db.teams.push(item);
   setupDraft = null;
   tid = item.id;
@@ -196,7 +373,7 @@ function addTeam() {
     $("create-team-error").textContent = "Enter a team name (up to 60 characters) and season (up to 24 characters).";
     return;
   }
-  let t = { id: uid(), name: n, season: s, players: [] };
+  let t = { id: uid(), name: n, season: s, players: [], org: orgValue("tn") };
   db.teams.push(t);
   gid = pid = null;
   tid = t.id;
@@ -237,6 +414,8 @@ function renameTeam() {
   }
   t.name = name;
   t.season = season;
+  // A renamed team no longer claims a school it was linked to under another name.
+  if (t.org?.key && !orgMatches(t.org, name)) t.org = { type: t.org.type };
   save();
   render();
 }
@@ -946,7 +1125,7 @@ function badge(t) {
       )}</div>`;
 }
 function customize(t) {
-  return `<section><h2>Team identity</h2><div class="row">${badge(t)}<div><b>${esc(t.name)} · ${esc(t.season)}</b><label>Upload logo <input type="file" accept="image/png,image/jpeg,image/webp" onchange="uploadBadge(this.files[0])"></label>${t.logo ? '<button onclick="delete team().logo;save();render()">Remove logo</button>' : ""}</div></div>${preview ? "" : `<div class="team-name-editor"><label for="team-name">Team name</label><input id="team-name" maxlength="60" value="${esc(t.name)}" aria-describedby="team-name-error" onkeydown="if(event.key==='Enter'){event.preventDefault();renameTeam()}"><label for="team-season">Season</label><div><input id="team-season" maxlength="24" value="${esc(t.season)}" aria-describedby="team-name-error" onkeydown="if(event.key==='Enter'){event.preventDefault();renameTeam()}"><button onclick="renameTeam()">Save team details</button></div><small id="team-name-error" role="status"></small></div>`}<p>Team theme</p>${Object.entries(
+  return `<section><h2>Team identity</h2><div class="row">${badge(t)}<div><b>${esc(t.name)} · ${esc(t.season)}</b>${t.org?.key ? `<small class="org-linked">${esc(t.org.name)} — ${esc(t.org.city)}, ${esc(t.org.state)}</small>` : ""}<label>Upload logo <input type="file" accept="image/png,image/jpeg,image/webp" onchange="uploadBadge(this.files[0])"></label>${t.logo ? '<button onclick="delete team().logo;save();render()">Remove logo</button>' : ""}</div></div>${preview ? "" : `<div class="team-name-editor"><label for="team-name">Team name</label><input id="team-name" maxlength="60" value="${esc(t.name)}" aria-describedby="team-name-error" onkeydown="if(event.key==='Enter'){event.preventDefault();renameTeam()}"><label for="team-season">Season</label><div><input id="team-season" maxlength="24" value="${esc(t.season)}" aria-describedby="team-name-error" onkeydown="if(event.key==='Enter'){event.preventDefault();renameTeam()}"><button onclick="renameTeam()">Save team details</button></div><small id="team-name-error" role="status"></small></div>`}<p>Team theme</p>${Object.entries(
     themes,
   )
     .map(
@@ -1717,7 +1896,7 @@ function render() {
     else
       h +=
         customize(t) + '<button onclick="exportData()">Back up data</button>';
-    h += `<section><h2>Create team / season</h2><p>Add another team, or a new season for the same team. Each keeps its own roster, schedule and games.</p><label for="tn">New team name</label><input id="tn" maxlength="60" placeholder="Team name" aria-describedby="create-team-error"><label for="season">New team season</label><input id="season" maxlength="24" placeholder="2026–27" aria-describedby="create-team-error"><button onclick="addTeam()" class="primary">Create</button><small id="create-team-error" role="status"></small></section>`;
+    h += `<section><h2>Create team / season</h2><p>Add another team, or a new season for the same team. Each keeps its own roster, schedule and games.</p>${orgField("tn", "New team name", null, "", "create-team-error", "")}<label for="season">New team season</label><input id="season" maxlength="24" placeholder="2026–27" aria-describedby="create-team-error"><button onclick="addTeam()" class="primary">Create</button><small id="create-team-error" role="status"></small></section>`;
     if (t)
       h += `<section><h2>Roster</h2><input id="num" placeholder="Jersey #" size="5"><input id="pn" placeholder="Player name"><button onclick="addPlayer()">Add player</button>${preview ? "" : '<button onclick="importRoster()">Import roster from photo</button>'}${t.players.map((p) => `${rosterRow(p)}`).join("")}</section>`;
     if (t && !preview)
@@ -1760,6 +1939,10 @@ window.addEventListener("message", (e) => {
     }
     if (data?.rosterRows) {
       addImportedPlayers(data.rosterRows);
+      return;
+    }
+    if (data?.schoolResults) {
+      orgResults(data.schoolResults);
       return;
     }
     if (!reader) return;
