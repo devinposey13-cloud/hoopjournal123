@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { LogIn, UserPlus, Loader2, AtSign, Eye, EyeOff } from 'lucide-react';
+import { LogIn, UserPlus, Loader2, AtSign, Mail, Phone, Eye, EyeOff } from 'lucide-react';
 import hoopJournalLogo from '@/assets/hoop-journal-logo-v2.png';
 import { supabase } from '@/integrations/supabase/client';
 import { lovable } from '@/integrations/lovable';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ForgotPasswordDialog } from './ForgotPasswordDialog';
 import { ClaimCardFlow } from './ClaimCardFlow';
+import { Separator } from '@/components/ui/separator';
 import { isNativeApp, getPlatform, isDespiaIOS } from '@/lib/platform';
 import { openOAuthInSystemBrowser } from '@/lib/nativeOAuth';
 import { signInWithAppleNative, signInWithAppleRedirect } from '@/lib/apple-auth';
@@ -37,10 +39,26 @@ const getDirectOAuthUrl = async (
   return data.url;
 };
 
-export function AuthForm() {
+// Normalize phone number to E.164 format (+1XXXXXXXXXX)
+const normalizePhoneNumber = (phone: string): string => {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length === 11 && digits.startsWith('1')) return `+${digits}`;
+  if (digits.length === 10) return `+1${digits}`;
+  return digits.startsWith('+') ? digits : `+${digits}`;
+};
+
+const isValidPhoneNumber = (phone: string): boolean => {
+  const digits = phone.replace(/\D/g, '');
+  return digits.length === 10 || (digits.length === 11 && digits.startsWith('1'));
+};
+
+export function AuthForm({ courtside = false }: { courtside?: boolean } = {}) {
+  const navigate = useNavigate();
   const [showClaimCard, setShowClaimCard] = useState(false);
   const [isLogin, setIsLogin] = useState(true);
+  const [authMethod, setAuthMethod] = useState<'email' | 'phone'>('email');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [username, setUsername] = useState('');
@@ -315,10 +333,14 @@ export function AuthForm() {
     setLoading(true);
 
     try {
-      const identifier = email.trim();
+      if (authMethod === 'phone' && !isValidPhoneNumber(phone)) {
+        throw new Error('Please enter a valid 10-digit phone number');
+      }
+
+      const identifier = authMethod === 'email' ? email : normalizePhoneNumber(phone);
 
       if (isLogin) {
-        const { error } = await signIn({ identifier, password, method: 'email' });
+        const { error } = await signIn({ identifier, password, method: authMethod });
         if (error) throw error;
         toast.success('Welcome back!');
       } else {
@@ -326,7 +348,7 @@ export function AuthForm() {
         const isAvailable = await checkUsernameAvailable(username);
         if (!isAvailable) throw new Error('Username is already taken');
 
-        const { error, data } = await signUp({ identifier, password, method: 'email' });
+        const { error, data } = await signUp({ identifier, password, method: authMethod });
         if (error) throw error;
 
         let approvalMode = 'automatic';
@@ -356,6 +378,10 @@ export function AuthForm() {
             is_approved: shouldAutoApprove,
           };
 
+          if (authMethod === 'phone') {
+            settingsData.phone = normalizePhoneNumber(phone);
+          }
+
           const { error: settingsError } = await supabase.from('player_settings').insert(settingsData);
           if (settingsError) console.error('Error creating profile:', settingsError);
 
@@ -363,7 +389,7 @@ export function AuthForm() {
             .from('account_approval_requests')
             .insert({
               user_id: data.user.id,
-              email: identifier,
+              email: authMethod === 'email' ? identifier : null,
               username: username.toLowerCase(),
               status: shouldAutoApprove ? 'approved' : 'pending',
               approval_method: approvalMethod,
@@ -372,7 +398,7 @@ export function AuthForm() {
 
           try {
             await supabase.functions.invoke('notify-admin-signup', {
-              body: { username: username.toLowerCase(), email: identifier },
+              body: { username: username.toLowerCase(), email: authMethod === 'email' ? identifier : null },
             });
           } catch (notifyError) {
             console.error('Error sending admin notification:', notifyError);
@@ -393,17 +419,108 @@ export function AuthForm() {
   };
 
   return (
-    <main className="min-h-[100dvh] bg-background px-4 py-6 sm:py-12">
-      <div className="mx-auto max-w-md">
-        <header className="mb-5 flex items-center justify-center gap-2.5">
-          <img src={hoopJournalLogo} alt="" className="h-10 w-10 rounded-lg" />
-          <span className="text-lg font-extrabold tracking-tight">Hoop Journal</span>
-        </header>
-        <section className="courtside-sign-in w-full" aria-label="Hoop Journal account">
-          <h1 className="mb-5 text-2xl font-extrabold text-foreground">{isLogin ? 'Sign in' : 'Create your account'}</h1>
+    <main className="min-h-screen bg-background px-3 py-4 sm:px-6 sm:py-8">
+      <div className="mx-auto grid max-w-6xl items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(22rem,1fr)] lg:gap-6">
+        <section className="courtside-hero flex min-h-72 flex-col justify-center px-5 py-8 sm:px-10 lg:sticky lg:top-8 lg:min-h-[36rem]">
+          <div className="mb-5 flex items-center gap-2.5 sm:mb-8">
+            <img src={hoopJournalLogo} alt="" className="h-10 w-10 rounded-lg sm:h-12 sm:w-12" />
+            <span className="text-lg font-extrabold tracking-tight">Hoop Journal™</span>
+          </div>
+          <h1 className="max-w-[12ch] text-[clamp(2.45rem,6vw,5rem)] font-black leading-none tracking-[-0.07em]">
+            Run the game.<br /><span className="courtside-highlight">Own the recap.</span>
+          </h1>
+          <p className="courtside-description mt-4 max-w-xs text-base">
+            Track live basketball stats and give every game a shareable recap.
+          </p>
+          <Button asChild size="lg" className="mt-5 self-start bg-[#ff805e] px-4 text-[#211711] hover:bg-[#ffa084]">
+            <Link to="/demo">Try a Sample Game</Link>
+          </Button>
+          <Link className="mt-4 w-fit text-sm font-semibold text-foreground underline underline-offset-4" to="/mode/courtside/sample">Try the Courtside scorebook</Link>
+        </section>
+        <section className="courtside-sign-in w-full" aria-label="Sign in to Hoop Journal">
+          <h2 className="mb-5 text-2xl font-extrabold text-foreground">Welcome to Hoop Journal</h2>
+
+          {/* Primary actions: Apple → Google → Guest */}
+          <div className="space-y-3">
+            <Button type="button" variant="outline" onClick={handleAppleSignIn} disabled={appleLoading || appleRedirectPending} className="w-full h-12 text-base font-medium">
+              {(appleLoading || appleRedirectPending) ? (
+                <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+              ) : (
+                <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.53 4.08zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
+                </svg>
+              )}
+              {appleRedirectPending ? 'Signing in…' : 'Continue with Apple'}
+            </Button>
+
+            {showAppleRetry && (
+              <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-center space-y-2">
+                <p className="text-sm text-muted-foreground">
+                  Apple Sign-In didn't complete. This can happen on iPad — please try again.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleAppleSignIn}
+                  className="border-primary text-primary"
+                >
+                  Retry Apple Sign-In
+                </Button>
+              </div>
+            )}
+
+            <Button type="button" variant="outline" onClick={handleGoogleSignIn} disabled={googleLoading} className="w-full h-12 text-base font-medium">
+              {googleLoading ? (
+                <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+              ) : (
+                <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24">
+                  <path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                  <path fill="currentColor" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                  <path fill="currentColor" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+                  <path fill="currentColor" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+                </svg>
+              )}
+              Continue with Google
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full h-12 text-base font-medium"
+              onClick={() => courtside ? navigate('/mode/courtside/sample') : enterGuestMode()}
+            >
+              Continue as Guest
+            </Button>
+            <p className="text-sm text-muted-foreground text-center">
+              Start exploring instantly — no signup required
+            </p>
+          </div>
+
+          {/* Divider */}
+          <div className="relative my-6">
+            <Separator />
+            <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-card px-3 text-xs text-muted-foreground">
+              or use email
+            </span>
+          </div>
 
           {/* Email/Password Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
+            <Tabs value={authMethod} onValueChange={(v) => setAuthMethod(v as 'email' | 'phone')} className="w-full">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="email" className="flex items-center gap-2">
+                  <Mail className="w-4 h-4" />
+                  Email
+                </TabsTrigger>
+                <TabsTrigger value="phone" disabled className="flex items-center gap-2 opacity-50 cursor-not-allowed" title="Coming soon">
+                  <Phone className="w-4 h-4" />
+                  Phone
+                  <span className="text-[10px] text-muted-foreground">(Soon)</span>
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+
             {!isLogin && (
               <div className="space-y-2">
                 <Label htmlFor="username">
@@ -430,11 +547,32 @@ export function AuthForm() {
               </div>
             )}
 
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" value={email} autoComplete="email"
-                onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required />
-            </div>
+            {authMethod === 'email' ? (
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  required={authMethod === 'email'}
+                />
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <Label htmlFor="phone">Phone Number</Label>
+                <Input
+                  id="phone"
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="(555) 123-4567"
+                  required={authMethod === 'phone'}
+                />
+                <p className="text-xs text-muted-foreground">Enter your 10-digit US phone number</p>
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
@@ -447,7 +585,6 @@ export function AuthForm() {
                   placeholder={password ? '' : '••••••••'}
                   required
                   minLength={6}
-                  autoComplete={isLogin ? 'current-password' : 'new-password'}
                   onFocus={(e) => { if (!password) e.target.placeholder = ''; }}
                   onBlur={(e) => { if (!password) e.target.placeholder = '••••••••'; }}
                   className="pr-10"
@@ -499,57 +636,15 @@ export function AuthForm() {
             </button>
           </div>
 
-          <details className="mt-5 rounded-lg border border-border px-3 py-2" open={showAppleRetry || appleRedirectPending || undefined}>
-            <summary className="cursor-pointer py-1 text-sm font-semibold">More options</summary>
-            <div className="mt-3 space-y-2">
-            <Button type="button" variant="outline" onClick={handleAppleSignIn} disabled={appleLoading || appleRedirectPending} className="w-full h-12 text-base font-medium">
-              {(appleLoading || appleRedirectPending) ? (
-                <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-              ) : (
-                <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.53 4.08zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
-                </svg>
-              )}
-              {appleRedirectPending ? 'Signing in…' : 'Continue with Apple'}
-            </Button>
-
-            {showAppleRetry && (
-              <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-center space-y-2">
-                <p className="text-sm text-muted-foreground">
-                  Apple Sign-In didn't complete. This can happen on iPad — please try again.
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleAppleSignIn}
-                  className="border-primary text-primary"
-                >
-                  Retry Apple Sign-In
-                </Button>
-              </div>
-            )}
-
-            <Button type="button" variant="outline" onClick={handleGoogleSignIn} disabled={googleLoading} className="w-full h-12 text-base font-medium">
-              {googleLoading ? (
-                <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-              ) : (
-                <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24">
-                  <path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                  <path fill="currentColor" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                  <path fill="currentColor" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-                  <path fill="currentColor" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
-                </svg>
-              )}
-              Continue with Google
-            </Button>
-
-              <button type="button" className="block py-2 text-sm" onClick={enterGuestMode}>Continue as guest</button>
-              <button type="button" className="block py-2 text-sm" onClick={() => setShowClaimCard(true)}>Redeem a card code</button>
-            </div>
-          </details>
+          {/* Claim Card */}
           <div className="mt-4 text-center">
-            <Link className="text-sm font-semibold underline underline-offset-4" to="/mode/courtside/sample">Explore a sample game</Link>
+            <button
+              type="button"
+              onClick={() => setShowClaimCard(true)}
+              className="text-sm text-primary hover:text-primary/80 transition-colors font-medium"
+            >
+              🎴 Have a card code?
+            </button>
           </div>
 
           {/* Legal links */}
