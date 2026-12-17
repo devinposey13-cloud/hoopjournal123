@@ -1257,3 +1257,13 @@ body:has(.arena) .top {
     font-size: 13px;
   }
 }
+
+.beyond {
+  margin-top: 28px;
+}
+.beyond p {
+  max-width: 60ch;
+}
+.beyond button {
+  margin: 6px 8px 6px 0;
+}

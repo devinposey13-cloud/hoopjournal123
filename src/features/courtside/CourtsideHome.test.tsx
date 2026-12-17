@@ -111,6 +111,20 @@ describe("Courtside invitation links", () => {
     expect(readTeamLink()).toBeNull();
     expect(host.textContent).toContain("Your access is view only");
   });
+  it("lands a one-player invitation on that player's view, not the team view the account also has", async () => {
+    const team = { id: "t", name: "Falcons", season: "2026–27", players: [{ id: "p1", name: "Ava Stone", num: "4" }] };
+    read.mockResolvedValue({
+      ...empty,
+      feeds: [
+        { id: "g1", athlete: null, profile: null, book: { teams: [team], games: [] } },
+        { id: "g2", athlete: "p1", profile: null, book: { teams: [team], games: [] } },
+      ],
+    });
+    rpc.mockResolvedValue({ name: "Falcons", season: "2026–27", feed: "g2", player: "Ava Stone" });
+    await open("/mode/courtside?invite=" + token);
+    expect(host.querySelector<HTMLSelectElement>('select[aria-label="Team view"]')!.value).toBe("g2");
+    expect(host.textContent).toContain("view only, for this player");
+  });
   it("explains a refused link without granting anything", async () => {
     rpc.mockRejectedValue(new Error("Invitation unavailable"));
     await open("/mode/courtside?invite=" + token);

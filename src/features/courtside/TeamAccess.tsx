@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Access, Book } from "./cloud";
 import { explain, formatCode, inviteUrl, joinUrl } from "./teamLinks";
 import { button, field, heading, linkish, muted, section, wrap } from "./ui";
@@ -8,6 +8,8 @@ type Props = {
   data: Pick<Access, "grants" | "codes" | "pending" | "invites">;
   synced: boolean;
   run: <T>(action: string, payload: object) => Promise<T>;
+  // Set by the roster's "Invite parent" button: opens the invitation for one player.
+  preset?: { team: string; athlete: string; n: number };
   children?: ReactNode;
 };
 type Link = { url: string; email: string; expires: string };
@@ -16,8 +18,17 @@ const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month
 
 // Team owners manage who can follow one of their own teams. Everything here is
 // checked again on the server; hiding a control is never the only protection.
-export function TeamAccess({ teams, data, synced, run, children }: Props) {
-  const [teamId, setTeamId] = useState(teams[0]?.id || "");
+export function TeamAccess({ teams, data, synced, run, preset, children }: Props) {
+  const [teamId, setTeamId] = useState(preset?.team || teams[0]?.id || "");
+  const inviteSection = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!preset) return;
+    setTeamId(preset.team);
+    setLink(undefined);
+    setError("");
+    inviteSection.current?.scrollIntoView?.({ block: "start" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preset?.n]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
@@ -48,8 +59,9 @@ export function TeamAccess({ teams, data, synced, run, children }: Props) {
       setError("Copying isn’t available here. Select the text and copy it yourself.");
     }
   }
-  const access = (
-    <select className={field} required defaultValue="team" name="player" aria-label="What they can see">
+  const focus = preset && preset.team === team.id ? team.players.find((p) => p.id === preset.athlete) : undefined;
+  const access = (start = "team") => (
+    <select className={field} required defaultValue={start} name="player" aria-label="What they can see">
       <option value="team">Whole team</option>
       {team.players.map((p) => (
         <option key={p.id} value={p.id}>
@@ -132,13 +144,18 @@ export function TeamAccess({ teams, data, synced, run, children }: Props) {
             </>
           )}
         </section>
-        <section className={section} aria-labelledby="access-invite">
+        <section ref={inviteSection} className={section} aria-labelledby="access-invite">
           <h3 id="access-invite" className={heading}>Invite by email</h3>
           <p className={muted + " mt-2"}>
             Makes a private link for one person. It works once, only for the account with that email, for 7 days. No email is sent: share the link yourself.
           </p>
+          {focus && (
+            <p className="mt-2 text-sm" data-testid="invite-focus">
+              Inviting a parent to view only <b>#{focus.num} {focus.name}</b>. They’ll see this player’s finished games and averages, and no teammates, team totals or live games.
+            </p>
+          )}
           <form
-            key={team.id}
+            key={team.id + ":" + (focus ? preset!.n : "")}
             className="mt-3 flex flex-wrap gap-2"
             onSubmit={async (e) => {
               e.preventDefault();
@@ -152,8 +169,8 @@ export function TeamAccess({ teams, data, synced, run, children }: Props) {
               form.reset();
             }}
           >
-            <input className={field + " w-full"} type="email" name="email" required maxLength={254} placeholder="Their sign-in email" aria-label="Email to invite" />
-            {access}
+            <input className={field + " w-full"} type="email" name="email" required maxLength={254} placeholder="Their sign-in email" aria-label="Email to invite" autoFocus={!!focus} />
+            {access(focus?.id)}
             <button className={button} disabled={off}>Create invitation link</button>
           </form>
           {link && (
@@ -201,7 +218,7 @@ export function TeamAccess({ teams, data, synced, run, children }: Props) {
             ))}
           </ul>
           <details className="mt-3">
-            <summary className={muted + " cursor-pointer py-2"}>Add or change access without a link</summary>
+            <summary className={muted + " cursor-pointer py-2"}>Add access without a link</summary>
             <form
               key={team.id}
               className="mt-2 flex flex-wrap gap-2"
@@ -212,7 +229,7 @@ export function TeamAccess({ teams, data, synced, run, children }: Props) {
               }}
             >
               <input className={field + " w-full"} type="email" name="email" required placeholder="Verified account email" aria-label="Verified account email" />
-              {access}
+              {access()}
               <button className={button} disabled={off}>Grant or replace</button>
             </form>
             <p className={muted + " mt-2"}>Gives access straight away to the account with that email. One choice per email and team.</p>

@@ -50,6 +50,10 @@ type Props = {
   start?: "Teams";
   save?: (b: Book) => void;
   immersive?: (v: boolean) => void;
+  // Coach: the roster's "Invite parent" button. Viewer: the My Game card's buttons.
+  inviteParent?: (team: string, athlete: string) => void;
+  exploreMyGame?: () => void;
+  linkProfile?: () => void;
 };
 export function Frame(props: Props) {
   const port = useRef<MessagePort>();
@@ -79,6 +83,11 @@ export function Frame(props: Props) {
               .then(({ downloadPaperBook }) => downloadPaperBook(data.game as PaperBookGame))
               .catch(() => port1.postMessage({ paperBookError: true }));
           }
+          const now = current.current;
+          if (data.type === "invite-parent" && now.mode === "coach" && typeof data.team === "string" && typeof data.athlete === "string")
+            now.inviteParent?.(data.team, data.athlete);
+          if (data.type === "my-game" && now.mode === "viewer") now.exploreMyGame?.();
+          if (data.type === "link-profile" && now.mode === "viewer") now.linkProfile?.();
           if (data.type === "save" && props.mode === "coach")
             current.current.save?.(data.book);
         };

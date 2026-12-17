@@ -37,3 +37,9 @@
 - [ ] Owner to confirm in the editor preview (it cannot be opened from the build environment).
 - [x] Phone menu position: owner chose the top, like Courtside.
 - [ ] Not accepted, merged or published: waiting on the owner's review.
+
+## Draft 4 (unpublished; no accept, merge or publish)
+- [x] Coach invites a parent to view one player (Invite parent on the roster); parent lands on that player's read-only summary; "Take this beyond the box score" card with Explore My Game and opt-in linking. Checked with made-up accounts: 51 server checks, browser at desktop and phone size. Not checked in a browser: the linked row on the My Game dashboard (made-up accounts stop at the existing age confirmation screen).
+- [ ] Courtside roster import from a photo (camera or file) in team setup and the roster editor: reuse the existing photo and reading setup, editable review, flags for unreadable and duplicate rows, never overwrite players, no photo kept, fixture-only testing
+- [ ] Courtside team schedule import under Games: feed address (RSS/Atom, calendar where already supported) and photo or screenshot, reusing the My Game importer; review list with edits, deselect and duplicate checks; scheduled games only; no MaxPreps scraping; fixture-only testing
+- [ ] Halftime Brief for coaches: one tap from the live scorer, non-blocking ready cue at halftime (per game format), one-tap return that keeps clock, draft and undo; 20-second read (score, two patterns with real numbers and coverage, one conditional adjustment) from saved events through halftime only; works offline; coaches/scorers only; optional Coach AI wording only if safe

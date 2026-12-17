@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
-import { useActiveProfile } from "@/hooks/useActiveProfile";
 import { supabase } from "@/integrations/supabase/client";
 import { ModeSwitch, TryMode } from "./Modes";
 import { MODE_METADATA_KEY, readModePreference, startMode, type ModePreference } from "./modePreference";
@@ -9,6 +8,7 @@ import { SavedGamesLink } from "./SavedGames";
 import { Frame } from "./Frame";
 import { TeamAccess } from "./TeamAccess";
 import { TeamStart } from "./TeamStart";
+import { Family } from "./Family";
 import { explain, forgetTeamLink, parseTeamLink, readTeamLink, rememberTeamLink, type TeamLink } from "./teamLinks";
 import { bad, good, linkish, muted, strip, type, wrap } from "./ui";
 import {
@@ -57,8 +57,6 @@ export default function Courtside({ sample = false }: { sample?: boolean }) {
     </div>
   );
 }
-const btn =
-  "border border-input px-3 py-2 rounded-md text-sm bg-card text-foreground hover:border-primary";
 const emptyOwner: Owner = { version: 0, book: { teams: [], games: [] } };
 type WorkspaceProps = { uid: string; email?: string; link: TeamLink | null; preference: ModePreference | null };
 type Notice = { ok: boolean; text: string };
@@ -142,9 +140,16 @@ function Workspace({ uid, email, link, preference }: WorkspaceProps) {
     void (async () => {
       try {
         if (link.kind === "invite") {
-          const team = await rpc<{ name: string; season: string }>("accept", { token: link.value });
-          setWanted(team);
-          setNotice({ ok: true, text: `You can now view ${team.name} · ${team.season}. Your access is view only.` });
+          const team = await rpc<{ name: string; season: string; feed?: string; player?: string | null }>("accept", { token: link.value });
+          // Land on exactly the view this invitation opened.
+          if (team.feed) setView(team.feed);
+          else setWanted(team);
+          setNotice({
+            ok: true,
+            text: team.player
+              ? `You can now view ${team.player}’s stats with ${team.name} · ${team.season}. Your access is view only, for this player.`
+              : `You can now view ${team.name} · ${team.season}. Your access is view only.`,
+          });
         } else {
           const team = await rpc<{ name: string; season: string; status: string }>("join", { code: link.value });
           setView("home");
@@ -274,6 +279,7 @@ function Workspace({ uid, email, link, preference }: WorkspaceProps) {
             immersive={setFull}
             access={access}
             closeAccess={() => setAccess(false)}
+            openAccess={() => setAccess(true)}
             start={start}
           />
         ) : selected ? (
@@ -294,43 +300,6 @@ function Workspace({ uid, email, link, preference }: WorkspaceProps) {
     </div>
   );
 }
-function Family({ feed, changed }: { feed: Feed; changed: () => void }) {
-  const { profiles } = useActiveProfile();
-  return (
-    <>
-      {feed.athlete && profiles.length > 0 && (
-        <label className={wrap + " py-1 text-sm text-muted-foreground"}>
-          Show verified stats in My Game{" "}
-          <select
-            value={feed.profile || ""}
-            className={btn}
-            onChange={async (e) => {
-              try {
-                await rpc("link", {
-                  id: feed.id,
-                  profile: e.target.value || null,
-                });
-                changed();
-              } catch {
-                alert("Could not link profile. Check access and retry.");
-              }
-            }}
-          >
-            <option value="">Unlinked</option>
-            {profiles.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <Frame mode="viewer" book={feed.book} athlete={feed.athlete} />
-    </>
-  );
-}
-
-
 type CoachProps = {
   uid: string;
   initial: Owner;
@@ -341,9 +310,14 @@ type CoachProps = {
   immersive: (v: boolean) => void;
   access: boolean;
   closeAccess: () => void;
+  openAccess: () => void;
   start?: "Teams";
 };
-function Coach({ uid, initial, fresh, data, changed, full, immersive, access, closeAccess, start }: CoachProps) {
+function Coach({ uid, initial, fresh, data, changed, full, immersive, access, closeAccess, openAccess, start }: CoachProps) {
+  const [invitee, setInvitee] = useState<{ team: string; athlete: string; n: number }>();
+  useEffect(() => {
+    if (!access) setInvitee(undefined);
+  }, [access]);
   const cache = "hj:courtside:pending:" + uid;
   const [draft] = useState<Owner | undefined>(() => {
     try {
@@ -485,7 +459,7 @@ function Coach({ uid, initial, fresh, data, changed, full, immersive, access, cl
       </div>
       {access && !full && (
         <div className="max-h-[62dvh] overflow-auto border-y border-border">
-          <TeamAccess teams={book.teams} data={data} synced={status === "Synced" && !working} run={run}>
+          <TeamAccess teams={book.teams} data={data} synced={status === "Synced" && !working} run={run} preset={invitee}>
             <label className="mt-2 block border-t border-border py-5 text-sm text-muted-foreground">
               Import original Courtside JSON backup · new teams only
               <input
@@ -516,6 +490,10 @@ function Coach({ uid, initial, fresh, data, changed, full, immersive, access, cl
         save={save}
         immersive={immersive}
         start={start}
+        inviteParent={(team, athlete) => {
+          setInvitee({ team, athlete, n: Date.now() });
+          openAccess();
+        }}
       />
     </>
   );

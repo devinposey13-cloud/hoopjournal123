@@ -946,7 +946,24 @@ async function photoFile(id, input) {
   }
 }
 function rosterRow(p) {
-  return `<div class="person">${portrait(p)}<b>${esc(p.name)} <em>#${esc(p.num)}</em></b><button onclick="inspectPlayer('${p.id}')">Stats</button><button onclick="editPlayer('${p.id}')">Edit</button><button onclick="$('photo${p.id}').click()">${team().photos?.[p.id] ? "Change" : "Add"} photo</button><input hidden type="file" id="photo${p.id}" accept="image/jpeg,image/png,image/webp" onchange="photoFile('${p.id}',this)">${team().photos?.[p.id] ? `<button onclick="setPortrait(team(),'${p.id}',null)">Remove photo</button>` : ""}</div>`;
+  return `<div class="person">${portrait(p)}<b>${esc(p.name)} <em>#${esc(p.num)}</em></b><button onclick="inspectPlayer('${p.id}')">Stats</button><button onclick="editPlayer('${p.id}')">Edit</button>${preview ? "" : `<button onclick="inviteParent('${p.id}')" aria-label="Invite parent to view ${esc(p.name)}">Invite parent</button>`}<button onclick="$('photo${p.id}').click()">${team().photos?.[p.id] ? "Change" : "Add"} photo</button><input hidden type="file" id="photo${p.id}" accept="image/jpeg,image/png,image/webp" onchange="photoFile('${p.id}',this)">${team().photos?.[p.id] ? `<button onclick="setPortrait(team(),'${p.id}',null)">Remove photo</button>` : ""}</div>`;
+}
+// The host opens its invitation panel for this player; nothing is shared from here.
+function inviteParent(id) {
+  if (reader || preview || !team()?.players.some((p) => p.id === id)) return;
+  pipe?.postMessage({ type: "invite-parent", team: tid, athlete: id });
+}
+// Shown under one player's stats for an invited parent. The buttons only ask the
+// host to navigate or open its opt-in panel: nothing is written from here.
+function askHost(type) {
+  if (reader && only) pipe?.postMessage({ type });
+}
+function beyondCard() {
+  return `<section class="beyond" aria-labelledby="beyond-title"><h2 id="beyond-title">Take this beyond the box score</h2>
+ <p>Use My Game to see longer-term progress, get personalized practice ideas, and ask Coach AI what to work on next.</p>
+ <button class="primary" onclick="askHost('my-game')">Explore My Game</button>
+ <button onclick="askHost('link-profile')">Show these stats in My Game</button>
+ <p><small>These Courtside stats stay free and stay here. Nothing changes until you choose it.</small></p></section>`;
 }
 function leaderboard(t, done, es) {
   let data = seasonPlayers(done)
@@ -1228,7 +1245,7 @@ function explorer(data, viewer = false) {
   let { a, means, eff, ratio } = summary(games);
   let names = ["PTS", "REB", "AST", "STL", "BLK", "TO"];
   let heading = `<div class="profileHead">${viewer ? "" : portrait(p)}<div><small>${esc(data.name)} · ${esc(data.season)}</small><h1>${esc(p.name)} <small>#${esc(p.num)}</small></h1></div>
- <select aria-label="Select athlete" onchange="athleteId=this.value;render()">${data.people.map((x) => `<option value="${x.id}" ${p.id === x.id ? "selected" : ""}>#${esc(x.num)} ${esc(x.name)}</option>`).join("")}</select></div>`;
+ ${only ? "" : `<select aria-label="Select athlete" onchange="athleteId=this.value;render()">${data.people.map((x) => `<option value="${x.id}" ${p.id === x.id ? "selected" : ""}>#${esc(x.num)} ${esc(x.name)}</option>`).join("")}</select>`}</div>`;
   if (!n) return heading + "<p>No finalized games for this player yet.</p>";
   let delta = (i) => {
     if (!prev) return "";
@@ -1277,7 +1294,12 @@ function renderViewer(t, gs) {
         )
         .join("");
   let data = playerData(t, gs);
-  if (only || tab === "Player") {
+  if (only) {
+    // One-player access: this player's summary only, with no way to another view.
+    $("app").innerHTML = data.people.length
+      ? explorer(data, true) + beyondCard()
+      : "<p>This player is no longer on the team’s roster.</p>";
+  } else if (tab === "Player") {
     $("app").innerHTML = explorer(data, true);
   } else if (tab === "Home") {
     $("app").innerHTML = hub(t, gs);
