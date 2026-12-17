@@ -5,6 +5,7 @@ import themeStyles from "./theme.css?raw";
 import source from "./scorebook.js.txt?raw";
 import type { Book } from "./cloud";
 import type { PaperBookGame } from "./paperBook";
+import { isDespia } from "@/lib/platform";
 
 // Preserve the original touch UI, isolated from auth tokens and the host DOM.
 // Only the host may call the database. Never transfer credentials into srcdoc.
@@ -33,15 +34,20 @@ function palette() {
   dark.remove();
   return css;
 }
+const css = () => `${styles}
+${teamSetupStyles}
+${themeStyles}
+${palette()}`;
+const body = `<main><div class="top"><div class="word"><i></i>COURTSIDE</div><nav id="nav"></nav></div><div id="app"></div></main>`;
 const page = () => `<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
-<style>${styles}
-${teamSetupStyles}
-${themeStyles}
-${palette()}</style>
-<main><div class="top"><div class="word"><i></i>COURTSIDE</div><nav id="nav"></nav></div><div id="app"></div></main>
+<style>${css()}</style>
+${body}
 <script>${source}</script></html>`;
+// The installed app shows a blank frame for a page that has no address, so there the
+// frame opens the empty page in public/ and is handed the same scorebook to run.
+const SHELL = "/courtside-frame.html";
 
 type Props = {
   mode: "sample" | "viewer" | "coach";
@@ -67,7 +73,8 @@ type Props = {
 export function Frame(props: Props) {
   const port = useRef<MessagePort>();
   // Built once per scorebook, so a theme change never reloads a game in progress.
-  const [html] = useState(page);
+  const [shell] = useState(() => (isDespia() ? { css: css() } : null));
+  const [html] = useState(() => (shell ? "" : page()));
   const current = useRef(props);
   current.current = props;
   useEffect(() => () => port.current?.close(), []);
@@ -87,7 +94,7 @@ export function Frame(props: Props) {
       title="Courtside basketball scorebook"
       sandbox="allow-scripts allow-downloads allow-modals"
       className="w-full flex-1 min-h-0 border-0"
-      srcDoc={html}
+      {...(shell ? { src: SHELL } : { srcDoc: html })}
       onLoad={(evt) => {
         port.current?.close();
         const { port1, port2 } = new MessageChannel();
@@ -122,6 +129,7 @@ export function Frame(props: Props) {
           if (data.type === "save" && props.mode === "coach")
             current.current.save?.(data.book);
         };
+        if (shell) evt.currentTarget.contentWindow?.postMessage({ courtsideShell: 1, css: shell.css, body, js: source }, "*");
         evt.currentTarget.contentWindow?.postMessage(
           { mode: props.mode, book: props.book, athlete: props.athlete, start: props.start },
           "*",

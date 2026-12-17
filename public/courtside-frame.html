@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>Courtside scorebook</title>
+<style>html{background:#141a23}</style>
+<body>
+<script>
+// Empty scorebook page for the installed app, which will not open a frame without an address.
+// It runs only what the Hoop Journal screen that framed it sends, and only while isolated
+// (no access to this site's sign-in or storage); opened any other way it stays empty.
+(function () {
+  if (window.origin !== "null" || parent === window) return;
+  window.addEventListener("message", function boot(e) {
+    if (e.source !== parent || !e.data || e.data.courtsideShell !== 1) return;
+    window.removeEventListener("message", boot);
+    var style = document.createElement("style");
+    style.textContent = e.data.css;
+    document.head.appendChild(style);
+    document.body.insertAdjacentHTML("afterbegin", e.data.body);
+    var script = document.createElement("script");
+    script.textContent = e.data.js;
+    document.body.appendChild(script);
+  });
+})();
+</script>
+</body></html>
