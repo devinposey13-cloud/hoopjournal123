@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -432,10 +432,6 @@ export function AuthForm({ courtside = false }: { courtside?: boolean } = {}) {
           <p className="courtside-description mt-4 max-w-xs text-base">
             Track live basketball stats and give every game a shareable recap.
           </p>
-          <Button asChild size="lg" className="mt-5 self-start bg-[#ff805e] px-4 text-[#211711] hover:bg-[#ffa084]">
-            <Link to="/demo">Try a Sample Game</Link>
-          </Button>
-          <Link className="mt-4 w-fit text-sm font-semibold text-foreground underline underline-offset-4" to="/mode/courtside/sample">Try the Courtside scorebook</Link>
         </section>
         <section className="courtside-sign-in w-full" aria-label="Sign in to Hoop Journal">
           <h2 className="mb-5 text-2xl font-extrabold text-foreground">Welcome to Hoop Journal</h2>

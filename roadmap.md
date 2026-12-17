@@ -1,5 +1,9 @@
 # Courtside Staging
 
+- [x] Remove the two sample links from the sign-in menu.
+- [x] Verify updated sign-in, retired Team Mode address and Courtside sign-in in the browser; all 33 tests and startup checks pass.
+- [x] Remove old Team Mode screens and retire its address; keep Courtside, Track a team, saved scorebooks and PDFs.
+
 - [x] Apply simpler sign-in and navigation patch exactly in this draft only.
 - [x] Run the full test suite and startup checks.
 - [x] Test sign-in, both starting choices and the old-scorebook link with existing fictional accounts and outside services blocked.
