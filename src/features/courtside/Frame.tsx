@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import styles from "./scorebook.css?raw";
 import source from "./scorebook.js.txt?raw";
 import type { Book } from "./cloud";
+import type { PaperBookGame } from "./paperBook";
 
 // Preserve the original touch UI, isolated from auth tokens and the host DOM.
 // Only the host may call the database. Never transfer credentials into srcdoc.
@@ -40,6 +41,11 @@ export function Frame(props: Props) {
         port1.onmessage = ({ data }) => {
           if (data.type === "immersive")
             current.current.immersive?.(!!data.value);
+          if (data.type === "paper-book" && current.current.mode !== "viewer") {
+            void import("./paperBook")
+              .then(({ downloadPaperBook }) => downloadPaperBook(data.game as PaperBookGame))
+              .catch(() => port1.postMessage({ paperBookError: true }));
+          }
           if (data.type === "save" && props.mode === "coach")
             current.current.save?.(data.book);
         };

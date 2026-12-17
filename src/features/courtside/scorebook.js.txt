@@ -87,6 +87,7 @@ function newGame() {
     period: 1,
     op: 0,
     done: false,
+    timeoutTracking: true,
     events: [],
     players: structuredClone(team().players),
   };
@@ -277,6 +278,17 @@ function csv(ps, es) {
     "text/csv",
   );
 }
+function exportPaperBook() {
+  const g = game();
+  if (!g || reader || !pipe) return;
+  const player = ({id,name,num}) => ({id,name,num:String(num ?? "")});
+  const event = ({k,q,p,m,v,d,side,detail}) => ({k,q,p,m,v,d,side,detail:detail?{k:detail.k,q:detail.q,p:detail.p,m:detail.m,v:detail.v}:undefined});
+  pipe.postMessage({type:"paper-book", game:{
+    team:team()?.name, opponent:g.opp, date:g.date, period:g.period, done:g.done,
+    opponentScore:g.op, timeoutTracking:g.timeoutTracking, players:g.players.map(player), visitors:(g.visitors||[]).map(player),
+    events:g.events.map(event),
+  }});
+}
 function exportCurrent() {
   let g = game();
   csv(g.players, g.events);
@@ -361,6 +373,9 @@ function demo() {
     if (i % 3 === 0) add(i, "TO");
     if (i % 8 === 0) add(i, "PF");
   }
+  g.timeoutTracking = true;
+  g.events.splice(8,0,{id:uid(),k:"TIMEOUT",q:1,p:null,side:"home"});
+  g.events.push({id:uid(),k:"TIMEOUT",q:2,p:null,side:"away"});
   db.games.push(g);
   openGame(g.id);
 }
@@ -476,8 +491,30 @@ function record(k, extra = {}) {
   save();
   render();
 }
+function periodTag(q) { return q <= 4 ? "Q" + q : "OT" + (q - 4); }
+function timeoutCounts(g, side) {
+  const events=g.events.filter(e=>e.k==="TIMEOUT" && e.side===side);
+  return {total:events.length,period:events.filter(e=>e.q===g.period).length};
+}
+function logTimeout(side){
+  const g=game();
+  if(!g||reader||g.done||!["home","away"].includes(side))return;
+  g.timeoutTracking=true;
+  g.events.push({id:uid(),k:"TIMEOUT",q:g.period,p:null,side});
+  save();render();
+}
+function timeoutPanel(g){
+  const events=g.events.filter(e=>e.k==="TIMEOUT");
+  const off=g.done?"disabled":"";
+  return `<h2>Team timeouts · ${periodTag(g.period)}</h2><p>Tap the team charged with the timeout. No limits are enforced.</p>${["home","away"].map(side=>{
+    const name=side==="home"?team().name:g.opp;
+    const counts=timeoutCounts(g,side);
+    return `<section><h3>${esc(name)}</h3><p>${counts.period} in ${periodTag(g.period)} · ${counts.total} this game</p><button ${off} onclick="logTimeout('${side}')">Log timeout for ${esc(name)}</button></section>`;
+  }).join("")}<h3>Timeout log</h3>${events.length?events.map(e=>"<p>"+describe(g,e)+"</p>").join(""):"<p>No timeouts logged.</p>"}<p>Use Undo or remove the event from Book to correct a mistake.</p>`;
+}
 function describe(g, e) {
   if (!e) return "Ready for tipoff";
+  if(e.k==="TIMEOUT")return periodTag(e.q)+" · "+esc(e.side==="away"?g.opp:team().name)+" · Team timeout";
   let x = e.detail || e,
     p = (e.detail ? g.visitors : g.players).find((p) => p.id === x.p);
   return (
@@ -516,7 +553,7 @@ function live(g) {
   if (panel === "book")
     content =
       (away ? "" : brief(g)) +
-      `<h2>${esc(away ? g.opp : team().name)} · Box score</h2>${away ? `<p>${g.op - stats(es)[0]} points recorded without player stats</p>` : ""}${table(ps, es)}<button onclick="csv(squad(game()),plays(game()))">Export CSV</button><button onclick="print()">Print report</button>${controls(ps)}${court(es, false)}<h2>All plays</h2>${g.events
+      `<h2>${esc(away ? g.opp : team().name)} · Box score</h2>${away ? `<p>${g.op - stats(es)[0]} points recorded without player stats</p>` : ""}${table(ps, es)}<button onclick="csv(squad(game()),plays(game()))">Export CSV</button><button onclick="exportPaperBook()">Traditional scorebook PDF</button><button onclick="print()">Print report</button>${controls(ps)}${court(es, false)}<h2>All plays</h2>${g.events
         .map(
           (e, i) =>
             `<p>${describe(g, e)} <button ${off} onclick="correct(${i})">Remove</button></p>`,
@@ -526,15 +563,16 @@ function live(g) {
   if (panel === "notes")
     content = `<h2>Coach notes · Private</h2><textarea style="width:100%;display:block;height:45vh" onchange="game().notes=this.value;save()">${esc(g.notes)}</textarea><button onclick="showPanel('menu')">Done</button>`;
   if (panel === "half") content = half(g);
+  if (panel === "timeouts") content=timeoutPanel(g);
   if (panel === "menu")
     content = `<h2>Game controls</h2><button onclick="go('Home')">Dashboard</button>${g.period >= 3 ? '<button onclick="showPanel(&quot;half&quot;)">Halftime report</button>' : ""}<button ${off} onclick="game().period=Math.max(1,game().period-1);save();render()">Previous period</button><button ${off} onclick="nextPeriod()">${g.period === 2 ? "End Q2 · Halftime" : "Next period"}</button><button onclick="if(game().done||confirm('Finalize this game?')){game().done=!game().done;save();panel='';render()}">${g.done ? "Reopen game" : "Finalize game"}</button><button onclick="go('Schedule')">Exit to schedule</button><button onclick="showPanel('notes')">Private notes</button><button onclick="exportData()">Backup</button>`;
   return `<div class="arena ${away ? "blue" : ""}">
- <header><button onclick="showPanel('menu')">☰</button><button class="team ${!away ? "active" : ""}" onclick="flip(false)">${team().logo ? '<img alt="" style="height:90%;max-width:20%;object-fit:contain" src="' + esc(team().logo) + '">' : ""}<span>${esc(team().name)}</span><b>${stats(g.events)[0]}</b></button><strong>${g.done ? "FINAL" : "Q" + g.period}</strong><button class="team ${away ? "active" : ""}" onclick="flip(true)"><b>${g.op}</b><span>${esc(g.opp)}</span></button><button onclick="showPanel('book')">Book</button></header>
+ <header><button onclick="showPanel('menu')">☰</button><button class="team ${!away ? "active" : ""}" onclick="flip(false)">${team().logo ? '<img alt="" style="height:90%;max-width:20%;object-fit:contain" src="' + esc(team().logo) + '">' : ""}<span>${esc(team().name)}</span><b>${stats(g.events)[0]}</b></button><strong>${g.done ? "FINAL" : periodTag(g.period)}</strong><button class="team ${away ? "active" : ""}" onclick="flip(true)"><b>${g.op}</b><span>${esc(g.opp)}</span></button><button onclick="showPanel('book')">Book</button></header>
  <div class="pad"><aside><small>ON COURT</small>${(five.length ? five.map((id) => ps.find((p) => p.id === id)) : ps.slice(0, 1)).map(player).join("")}<button ${off} onclick="showPanel('subs')">${away ? "Jerseys / Sub" : "⇄ Sub"}</button></aside>
  <article id="surface"><small>${away ? "OPPONENT" : "YOUR TEAM"} · #${esc(who.num)} ${esc(who.name)} · ↓ Swipe to switch</small>${court(es, !g.done)}
  <div class="finish">${pending ? `<button onclick="shot(true)">✓ Made ${val(pending.x, pending.y)}</button><button onclick="shot(false)">× Miss</button><button onclick="pending=null;render()">Cancel</button>` : "Tap court to log a shot"}</div></article>
  <aside class="keys"><small>QUICK STATS</small>${["FT+", "FT-", "OREB", "DREB", "AST", "TO", "STL", "BLK", "PF"].map((k) => `<button ${off} onclick="record('${k}')">${k}</button>`).join("")}<button ${off} onclick="undo()">↶ Undo</button></aside></div>
- <footer><span>${describe(g, g.events.at(-1))}</span><button onclick="flip(!away)">⇅ Switch side</button></footer>
+ <footer><span>${describe(g, g.events.at(-1))}</span><button onclick="showPanel('timeouts')">Timeouts</button><button onclick="flip(!away)">⇅ Switch side</button></footer>
  ${panel ? `<div class="sheet"><button style="float:right" onclick="showPanel('')">Close ×</button>${content}</div>` : ""}</div>`;
 }
 function showPanel(v) {
@@ -1210,13 +1248,11 @@ window.addEventListener("message", (e) => {
   only = e.data.athlete || "";
   db = e.data.book || { teams: [], games: [] };
   tid = db.teams.find((t) => t.id === db.active)?.id || db.teams[0]?.id;
-  if (preview) {
-    showcase();
-    return;
-  }
-  athleteId = only;
-  render();
   pipe.onmessage = ({ data }) => {
+    if (data?.paperBookError) {
+      alert("Could not export the scorebook PDF. Please try again.");
+      return;
+    }
     if (!reader) return;
     db = data;
     if (gid && !game()) {
@@ -1225,4 +1261,10 @@ window.addEventListener("message", (e) => {
     }
     render();
   };
+  if (preview) {
+    showcase();
+    return;
+  }
+  athleteId = only;
+  render();
 });

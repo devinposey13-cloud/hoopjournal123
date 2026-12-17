@@ -31,6 +31,7 @@ const event = z
       "TO",
       "PF",
       "opp",
+      "TIMEOUT",
     ]),
     p: id.nullish(),
     q: z.number(),
@@ -39,6 +40,7 @@ const event = z
     x: z.number().nullish(),
     y: z.number().nullish(),
     d: z.number().optional(),
+    side: z.enum(["home","away"]).optional(),
   })
   .passthrough();
 const game = z
@@ -53,6 +55,7 @@ const game = z
     events: z.array(event),
     visitors: roster.optional(),
     period: z.number().optional(),
+    timeoutTracking: z.boolean().optional(),
   })
   .passthrough();
 export const scorebook = z.object({
