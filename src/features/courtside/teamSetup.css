@@ -1,0 +1,66 @@
+#app:not(:has(.arena)) .team-setup {
+  max-width: 34rem;
+  margin: clamp(1rem, 7vh, 4rem) auto;
+  padding: clamp(1rem, 5vw, 2rem);
+  border: 1px solid #363636;
+  border-radius: 16px;
+  background: #101010;
+}
+.team-setup h1 {
+  font-size: clamp(1.75rem, 6vw, 2.35rem);
+  font-style: normal;
+  letter-spacing: -0.045em;
+}
+.team-setup p {
+  color: #ccc;
+}
+.team-setup .setup-step {
+  font-size: .77rem;
+  font-weight: 800;
+  letter-spacing: .07em;
+  color: var(--club);
+}
+.team-setup label {
+  font-weight: 700;
+  margin: .8rem 0 .3rem;
+}
+#app .team-setup input {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+#app .team-setup button {
+  margin: 0;
+}
+.team-setup .setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+}
+.team-setup .setup-secondary {
+  margin-top: .75rem;
+}
+.team-setup .setup-roster {
+  list-style: none;
+  padding: 0;
+}
+.team-setup .setup-roster li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  padding: .35rem 0;
+  border-bottom: 1px solid #383838;
+  overflow-wrap: anywhere;
+}
+.team-setup .setup-error {
+  color: #ffafb5;
+}
+.team-setup .setup-error:empty {
+  margin-top: 0;
+}
+@media (max-width: 420px) {
+  .team-setup .setup-actions:not(.setup-secondary) > button {
+    width: 100%;
+  }
+}

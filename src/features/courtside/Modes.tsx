@@ -12,14 +12,14 @@ const options = [
     name: "Player",
     to: "/?mode=player",
     Icon: UserRound,
-    detail: "Track my own stats",
+    detail: "Track my stats",
   },
   {
     mode: "courtside" as const,
     name: "Courtside",
     to: "/mode/courtside",
     Icon: ClipboardList,
-    detail: "Keep score for a team",
+    detail: "Track a team",
   },
 ];
 
@@ -88,8 +88,8 @@ export function ModeChooser() {
               className="text-left group rounded-xl border border-white/20 bg-zinc-950 hover:border-[#ff805e] focus-visible:border-[#ff805e] p-4 sm:p-8"
             >
               <Icon size={30} className="text-[#ff805e]" aria-hidden />
-              <h2 className="text-xl sm:text-3xl font-bold mt-3">{name}</h2>
-              <p className="text-zinc-400 text-sm mt-2">{detail}</p>
+              <h2 className="text-xl sm:text-3xl font-bold mt-3">{detail}</h2>
+              <p className="text-zinc-400 text-sm mt-2">{name}</p>
             </button>
           ))}
         </div>

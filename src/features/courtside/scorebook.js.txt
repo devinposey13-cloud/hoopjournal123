@@ -45,6 +45,112 @@ function changeTeam(v) {
   save();
   go("Home");
 }
+let setupDraft = null;
+function currentSeason(date = new Date()) {
+  const start = date.getFullYear() - (date.getMonth() < 6 ? 1 : 0);
+  return `${start}–${String(start + 1).slice(-2)}`;
+}
+function showTeamSetup() {
+  const draft = setupDraft;
+  if (!draft || draft.step === 1) {
+    return `<section class="team-setup" aria-labelledby="setup-heading">
+      <p class="setup-step">COURTSIDE · STEP 1 OF 2</p>
+      <h1 id="setup-heading" tabindex="-1">Create your team</h1>
+      <p>Start with a name. You can add team colors and a logo later.</p>
+      <form onsubmit="return setupTeamDetails(event)">
+        <label for="setup-name">Team name</label>
+        <input id="setup-name" maxlength="60" required value="${esc(draft?.name || "")}" placeholder="e.g. Falcons">
+        <label for="setup-season">Season</label>
+        <input id="setup-season" maxlength="24" required value="${esc(draft?.season || currentSeason())}">
+        <p class="setup-error" id="setup-error" role="alert"></p>
+        <button class="primary" type="submit">Continue to roster</button>
+      </form>
+    </section>`;
+  }
+  return `<section class="team-setup" aria-labelledby="setup-heading">
+    <p class="setup-step">COURTSIDE · STEP 2 OF 2</p>
+    <h1 id="setup-heading" tabindex="-1">Add your roster</h1>
+    <p>${esc(draft.name)} · ${esc(draft.season)}<br>Add players now or come back to it later.</p>
+    ${draft.players.length ? `<ul aria-label="Players added" class="setup-roster">${draft.players.map((p,i)=>`<li><span><strong>#${esc(p.num)}</strong> ${esc(p.name)}</span><button type="button" aria-label="Remove ${esc(p.name)}" onclick="removeSetupPlayer(${i})">Remove</button></li>`).join("")}</ul>` : ""}
+    <form onsubmit="return setupRosterSubmit(event, false)">
+      <label for="setup-player">Player name</label>
+      <input id="setup-player" maxlength="60" placeholder="e.g. Jordan Lee">
+      <label for="setup-jersey">Jersey number</label>
+      <input id="setup-jersey" maxlength="3" inputmode="numeric" placeholder="e.g. 12">
+      <p class="setup-error" id="setup-error" role="alert"></p>
+      <div class="setup-actions">
+        <button type="submit">Add player</button>
+        <button type="button" class="primary" onclick="setupRosterSubmit(event, true)">Go to team dashboard</button>
+      </div>
+      <div class="setup-actions setup-secondary">
+        <button type="button" onclick="setupBack()">Back</button>
+        ${!draft.players.length ? '<button type="button" onclick="finishTeamSetup()">Add roster later</button>' : ""}
+      </div>
+    </form>
+  </section>`;
+}
+function setupTeamDetails(event) {
+  event.preventDefault();
+  const name = $("setup-name").value.trim();
+  const season = $("setup-season").value.trim();
+  if (!name || !season || name.length > 60 || season.length > 24) {
+    $("setup-error").textContent = "Enter your team name and season.";
+    return false;
+  }
+  setupDraft = { name, season, players: setupDraft?.players || [], step: 2 };
+  render();
+  $("setup-heading")?.focus();
+  return false;
+}
+function setupBack() {
+  if (!setupDraft) return;
+  setupDraft.step = 1;
+  render();
+  $("setup-heading")?.focus();
+}
+function removeSetupPlayer(i) {
+  if (!setupDraft || !Number.isInteger(i) || i < 0 || i >= setupDraft.players.length) return;
+  setupDraft.players.splice(i, 1);
+  render();
+  $("setup-player")?.focus();
+}
+function setupRosterSubmit(event, finish) {
+  event.preventDefault();
+  if (!setupDraft || setupDraft.step !== 2) return false;
+  const name = $("setup-player").value.trim();
+  const num = $("setup-jersey").value.trim();
+  if (finish && !name && !num) return finishTeamSetup(), false;
+  if (!name || name.length > 60 || !/^\d{1,3}$/.test(num)) {
+    $("setup-error").textContent = "Enter a player name and a jersey number (up to 3 digits).";
+    return false;
+  }
+  if (setupDraft.players.some(p => p.num === num)) {
+    $("setup-error").textContent = "That jersey number is already on this roster.";
+    return false;
+  }
+  if (setupDraft.players.length >= 80) {
+    $("setup-error").textContent = "This roster has reached 80 players.";
+    return false;
+  }
+  setupDraft.players.push({ id: uid(), name, num });
+  if (finish) finishTeamSetup();
+  else {
+    render();
+    $("setup-player")?.focus();
+  }
+  return false;
+}
+function finishTeamSetup() {
+  if (reader || preview || db.teams.length || setupDraft?.step !== 2) return;
+  const { name, season, players } = setupDraft;
+  const item = { id: uid(), name, season, players: [...players] };
+  db.teams.push(item);
+  setupDraft = null;
+  tid = item.id;
+  gid = pid = null;
+  save();
+  go("Home");
+}
 function addTeam() {
   let n = $("tn").value.trim(),
     s = $("season").value.trim();
@@ -886,7 +992,7 @@ function hub(t, gs) {
   let record = w + "–" + l + (n > w + l ? "–" + (n - w - l) : "");
   let action = active
     ? `<button class="primary" onclick="openGame('${active.id}')">Resume game →</button>`
-    : `<button class="primary" onclick="go('${t.players.length ? "Schedule" : "Teams"}')">${t.players.length ? "New game" : "Add players"} →</button>`;
+    : `<button class="primary" onclick="go('${t.players.length ? "Schedule" : "Teams"}')">${t.players.length ? "Start a game" : "Add players"} →</button>`;
   return `<div class="home">
  <div class="identity">${badge(t)}<div><small>${esc(t.season)}${t.sample ? " · Fictional team" : ""}</small><h1>${esc(t.name)}</h1></div>${reader ? "" : action}</div>
  ${active ? `<button class="liveRow" onclick="openGame('${active.id}')"><small>Q${active.period} · In progress</small><span>vs ${esc(active.opp)}</span><b>${stats(active.events)[0]} – ${active.op}</b></button>` : ""}
@@ -1207,6 +1313,10 @@ function render() {
     : "";
   let h = `<label class="switcher"><select aria-label="Switch team and season" onchange="changeTeam(this.value)">${db.teams.map((t) => `<option value="${t.id}" ${t.id === tid ? "selected" : ""}>${esc(t.name)} · ${esc(t.season)}</option>`).join("")}</select></label>`;
   if (db.teams.length < 2) h = "";
+  if (!db.teams.length && !preview) {
+    $("app").innerHTML = showTeamSetup();
+    return;
+  }
   if (tab === "Player" && t) {
     h += `<button onclick="go(originTab)">← Back</button>${explorer(playerData(t, gs))}`;
   } else if (tab === "Home" && t)
@@ -1247,6 +1357,7 @@ window.addEventListener("message", (e) => {
   reader = e.data.mode === "viewer";
   only = e.data.athlete || "";
   db = e.data.book || { teams: [], games: [] };
+  setupDraft = null;
   tid = db.teams.find((t) => t.id === db.active)?.id || db.teams[0]?.id;
   pipe.onmessage = ({ data }) => {
     if (data?.paperBookError) {

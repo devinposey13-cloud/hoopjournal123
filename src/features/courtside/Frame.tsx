@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import styles from "./scorebook.css?raw";
+import teamSetupStyles from "./teamSetup.css?raw";
 import source from "./scorebook.js.txt?raw";
 import type { Book } from "./cloud";
 import type { PaperBookGame } from "./paperBook";
@@ -9,7 +10,8 @@ import type { PaperBookGame } from "./paperBook";
 const html = `<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
-<style>${styles}</style>
+<style>${styles}
+${teamSetupStyles}</style>
 <main><div class="top"><div class="word"><i></i>COURTSIDE</div><nav id="nav"></nav></div><div id="app"></div></main>
 <script>${source}</script></html>`;
 
