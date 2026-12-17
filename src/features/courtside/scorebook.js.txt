@@ -864,6 +864,8 @@ function resetLive() {
   panel = "";
   swap = -1;
   pending = null;
+  editing = "";
+  rosterNote = null;
 }
 function squad(g) {
   return away ? g.visitors : g.players;
@@ -879,6 +881,8 @@ function flip(v) {
   pending = null;
   swap = -1;
   panel = "";
+  editing = "";
+  rosterNote = null;
   render();
 }
 function selectPlayer(i) {
@@ -913,6 +917,71 @@ function jerseys() {
   save();
   panel = "";
   render();
+}
+// Opponent corrections act on the player's id, never the jersey number, so a
+// renumber keeps every recorded play and a removal can never drop one.
+let editing = "",
+  rosterNote = null;
+const visitorPlays = (g, id) => g.events.filter((e) => e.p === id || e.detail?.p === id);
+function visitorFor(id) {
+  const g = game();
+  if (!g || reader || g.done) return {};
+  return { g, p: (g.visitors || []).find((p) => p.id === id && p.num !== "?") };
+}
+function editVisitor(id) {
+  if (!visitorFor(id).p) return;
+  editing = id;
+  rosterNote = null;
+  render();
+  $("visitor-num")?.select();
+}
+function renumberVisitor(id) {
+  const { g, p } = visitorFor(id);
+  if (!p) return;
+  const num = $("visitor-num").value.trim();
+  const fail = (text) => (($("visitor-error").textContent = text), $("visitor-num").focus());
+  if (!/^\d{1,3}$/.test(num)) return fail("Enter a jersey number of 1 to 3 digits.");
+  if (g.visitors.some((o) => o.id !== id && o.num === num))
+    return fail(`#${num} is already an opponent player. Players are never merged: pick another number, or change that player’s number first.`);
+  const old = p.num,
+    n = visitorPlays(g, id).length;
+  p.num = num;
+  editing = "";
+  rosterNote = { id, ok: true, text: old === num ? "" : `#${old} is now #${num}. ${n ? `${n} recorded play${n === 1 ? "" : "s"} stayed with this player.` : "No plays were recorded yet."}` };
+  save();
+  render();
+}
+function removeVisitor(id) {
+  const { g, p } = visitorFor(id);
+  if (!p) return;
+  const n = visitorPlays(g, id).length;
+  editing = "";
+  if (n) {
+    rosterNote = { id, text: `#${p.num} has ${n} recorded play${n === 1 ? "" : "s"}, so it can’t be removed — that would erase those stats. Wrong number? Use Change jersey number and every play stays with this player. Recorded by mistake? Remove those plays in Book first, then remove the player.` };
+    return render();
+  }
+  rosterNote = null;
+  if (!confirm(`Remove opponent #${p.num}? No stats are recorded for this player.`)) return render();
+  g.visitors = g.visitors.filter((o) => o.id !== id);
+  g.awayFive = (g.awayFive || []).filter((x) => x !== id);
+  if (selected[1] === id) selected[1] = undefined;
+  if (filter === id) filter = "all";
+  swap = -1;
+  save();
+  render();
+}
+function visitorEditor(g) {
+  const es = g.events.filter((e) => e.detail).map((e) => e.detail);
+  const rows = g.visitors.filter((p) => p.num !== "?").map((p) => {
+    const s = stats(es.filter((e) => e.p === p.id)),
+      n = visitorPlays(g, p.id).length,
+      num = esc(p.num);
+    const note = rosterNote?.id === p.id && rosterNote.text ? `<p class="${rosterNote.ok ? "ok" : "warn"}" role="${rosterNote.ok ? "status" : "alert"}">${esc(rosterNote.text)}</p>` : "";
+    return editing === p.id
+      ? `<li><strong>#${num}</strong><div><label for="visitor-num">New jersey number for #${num}</label><input id="visitor-num" inputmode="numeric" maxlength="3" enterkeyhint="done" value="${num}" aria-describedby="visitor-error" onkeydown="if(event.key==='Enter')renumberVisitor('${p.id}')"><button class="primary" onclick="renumberVisitor('${p.id}')">Save number</button><button onclick="editing='';render()">Cancel</button><p id="visitor-error" class="warn" role="alert"></p></div></li>`
+      : `<li><strong>#${num}</strong><span>${s[0]} PTS · ${s[10]} PF · ${n} play${n === 1 ? "" : "s"}</span><div><button aria-label="Change jersey number for #${num}" onclick="editVisitor('${p.id}')">Change jersey number</button><button class="remove" aria-label="Remove #${num}" onclick="removeVisitor('${p.id}')">Remove</button></div>${note}</li>`;
+  });
+  return `<h2>Edit opponent players</h2><p>Changing a number keeps every recorded play, foul and point with that player.</p>${rows.length ? `<ul class="visitor-edit">${rows.join("")}</ul>` : "<p>No opponent jerseys added yet. Add them from Jerseys / Sub.</p>"}<button onclick="showPanel('')">Done</button>`;
 }
 function record(k, extra = {}) {
   let g = game();
@@ -1038,10 +1107,11 @@ function live(g) {
   let content = "";
   if (panel === "subs")
     content = `<h2>Substitution</h2>${away ? `<input id="jerseys" placeholder="Jerseys, e.g. 3 5 11 21 32"><button onclick="jerseys()">Add jerseys</button><p>Use #? for an unidentified player.</p>` : ""}<p>1 · Select player coming out</p>${five.map((id, i) => `<button class="${swap === i ? "active" : ""}" onclick="swap=${i};render()">#${esc(ps.find((p) => p.id === id).num)}</button>`).join("")}<p>2 · Select replacement${swap < 0 ? " (or tap a reserve to score directly)" : ""}</p>${bench.map(player).join("") || "No reserves"}`;
+  if (panel === "roster" && away && !g.done) content = visitorEditor(g);
   if (panel === "book")
     content =
       (away ? "" : brief(g)) +
-      `<h2>${esc(away ? g.opp : team().name)} · Box score</h2>${away ? `<p>${g.op - stats(es)[0]} points recorded without player stats</p>` : ""}${table(ps, es)}<button onclick="csv(squad(game()),plays(game()))">Export CSV</button><button onclick="exportPaperBook()">Traditional scorebook PDF</button><button onclick="print()">Print report</button>${controls(ps)}${court(es, false)}<h2>All plays</h2>${g.events
+      `<h2>${esc(away ? g.opp : team().name)} · Box score</h2>${away ? `<p>${g.op - stats(es)[0]} points recorded without player stats</p>` : ""}${table(ps, es)}<button onclick="csv(away?game().visitors.map(p=>({...p,name:'#'+p.num+' '+p.name})):game().players,plays(game()))">Export CSV</button><button onclick="exportPaperBook()">Traditional scorebook PDF</button><button onclick="print()">Print report</button>${controls(ps)}${court(es, false)}<h2>All plays</h2>${g.events
         .map(
           (e, i) =>
             `<p>${describe(g, e)} <button ${off} onclick="correct(${i})">Remove</button></p>`,
@@ -1056,7 +1126,7 @@ function live(g) {
     content = `<h2>Game controls</h2><button onclick="go('Home')">Dashboard</button>${g.period >= 3 ? '<button onclick="showPanel(&quot;half&quot;)">Halftime report</button>' : ""}<button ${off} onclick="selectPeriod(Math.max(1,game().period-1))">Previous period</button><button ${off} onclick="nextPeriod()">${g.period === 2 ? "End Q2 · Halftime" : "Next period"}</button><button onclick="finishGame()">${g.done ? "Reopen game" : "Finalize game"}</button><button onclick="go('Schedule')">Exit to schedule</button><button onclick="showPanel('notes')">Private notes</button><button onclick="exportData()">Backup</button>`;
   return `<div class="arena ${away ? "blue" : ""}">
  <header><button class="game-menu" onclick="showPanel('menu')">☰</button><button class="team home-team ${!away ? "active" : ""}" onclick="flip(false)">${team().logo ? '<img alt="" style="height:90%;max-width:20%;object-fit:contain" src="' + esc(team().logo) + '">' : ""}<span>${esc(team().name)}</span><b>${stats(g.events)[0]}</b></button>${periodControls(g)}<button class="team away-team ${away ? "active" : ""}" onclick="flip(true)"><b>${g.op}</b><span>${esc(g.opp)}</span></button><div class="game-actions"><button onclick="showPanel('book')">Book</button><button class="end-game" onclick="finishGame()">${g.done ? "Reopen game" : "End game"}</button></div></header>
- <div class="pad"><aside><small>ON COURT</small>${(five.length ? five.map((id) => ps.find((p) => p.id === id)) : ps.slice(0, 1)).map(player).join("")}<button ${off} onclick="showPanel('subs')">${away ? "Jerseys / Sub" : "⇄ Sub"}</button></aside>
+ <div class="pad"><aside><small>ON COURT</small>${(five.length ? five.map((id) => ps.find((p) => p.id === id)) : ps.slice(0, 1)).map(player).join("")}${away ? `<div class="picker-actions"><button ${off} onclick="showPanel('subs')">Jerseys / Sub</button><button class="edit-players" ${off} onclick="showPanel('roster')">Edit players</button></div>` : `<button ${off} onclick="showPanel('subs')">⇄ Sub</button>`}</aside>
  <article id="surface"><small>${away ? "OPPONENT" : "YOUR TEAM"} · #${esc(who.num)} ${esc(who.name)} · ↓ Swipe to switch</small>${court(es, !g.done, true)}
  <div class="finish">${pending ? `<button onclick="shot(true)">✓ Made ${val(pending.x, pending.y)}</button><button onclick="shot(false)">× Miss</button><button onclick="pending=null;render()">Cancel</button>` : "Tap court to log a shot"}</div></article>
  <aside class="keys"><small>QUICK STATS</small>${["FT+", "FT-", "OREB", "DREB", "AST", "TO", "STL", "BLK", "PF"].map((k) => `<button ${off} data-stat="${k}" onclick="record('${k}')">${k}</button>`).join("")}<button ${off} onclick="undo()">↶ Undo</button></aside></div>
@@ -1068,6 +1138,8 @@ function showPanel(v) {
   pending = null;
   filter = "all";
   swap = -1;
+  editing = "";
+  rosterNote = null;
   render();
   let sheet = document.querySelector(".sheet");
   if (sheet) sheet.scrollTop = 0;
