@@ -35,5 +35,5 @@
 - [x] Reported preview startup error: not reproducible on a fresh load; the app now reloads once by itself if its code fails to download.
 - [x] Side-by-side fixture walkthroughs at desktop, tablet and phone size with outside services blocked.
 - [ ] Owner to confirm in the editor preview (it cannot be opened from the build environment).
-- [ ] Phone menu position (top like Courtside, or bottom as before): built at the top; waiting on the owner's choice.
+- [x] Phone menu position: owner chose the top, like Courtside.
 - [ ] Not accepted, merged or published: waiting on the owner's review.
