@@ -3,6 +3,9 @@ import { ShotCourt } from '@/components/live/ShotCourt';
 import { ActiveProfileContext } from '@/hooks/useActiveProfile';
 import { ChartShot, ShotSpot, chartFromHistory, newShotId, suggestPoints, validSpot } from '@/lib/shotChart';
 import { HoopJournalMark } from '@/components/HoopJournalBrand';
+import { useVoiceMode } from '@/hooks/useVoiceMode';
+import { parseCall, VOICE_LABELS, type VoiceStat } from '@/lib/voiceCalls';
+import { STATE_TEXT, VoiceBar, VoiceSetupDialog, type VoiceReviewItem } from '@/components/live/VoiceControls';
 import { Button } from '@/components/ui/button';
 import { LongPressButton } from '@/components/ui/long-press-button';
 import { Switch } from '@/components/ui/switch';
@@ -25,7 +28,8 @@ import {
   Trash2,
   UserX,
   Radio,
-  Check
+  Check,
+  Mic
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { FireCelebration } from './FireCelebration';
@@ -74,6 +78,23 @@ interface StatAction {
   half: 1 | 2;
   /** Where the shot was taken, only when the player tapped the court for it. */
   shot?: ShotSpot;
+  /** Set only on a call logged by Voice Mode, so that one call can be undone or given a spot. Never holds what was said. */
+  voice?: string;
+}
+
+/** Takes one recorded action back out of a half's numbers. */
+function withoutAction(stats: LiveStats, action: StatAction): LiveStats {
+  const next = { ...stats };
+  const drop = (key: keyof LiveStats, by = 1) => { next[key] = Math.max(0, next[key] - by); };
+  switch (action.type) {
+    case 'fgMade': drop('fgMade'); drop('fgAttempted'); drop('points', 2); break;
+    case 'threePtMade': drop('threePtMade'); drop('threePtAttempted'); drop('points', 3); break;
+    case 'ftMade': drop('ftMade'); drop('ftAttempted'); drop('points', 1); break;
+    case 'offensiveRebounds': drop('offensiveRebounds'); drop('rebounds'); break;
+    case 'defensiveRebounds': drop('defensiveRebounds'); drop('rebounds'); break;
+    default: drop(action.type, action.value);
+  }
+  return next;
 }
 
 /** A spot tapped on the court that is waiting for Made or Miss; it counts for nothing yet. */
@@ -174,6 +195,11 @@ export function LiveStatCapture({
   });
   const profile = useContext(ActiveProfileContext)?.activeProfile;
   const playerName = profile?.name || 'You';
+  // Voice Mode: off until started by hand for this game. Calls waiting for an OK live in memory only.
+  const [voiceReviews, setVoiceReviews] = useState<VoiceReviewItem[]>([]);
+  const [locatingId, setLocatingId] = useState<string | null>(null);
+  const [showVoiceSetup, setShowVoiceSetup] = useState(false);
+  const voiceHandledRef = useRef(new Set<string>());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isAutosaveEnabledRef = useRef(true);
   const { playSound } = useSoundEffects();
@@ -486,9 +512,23 @@ export function LiveStatCapture({
     if (!validSpot(spot)) return;
     const pts = suggestPoints(spot);
     if (pts === null) return;
+    if (locatingId) {
+      // Giving a spot to a shot that was called by voice: the shot is already counted, so nothing else changes.
+      const target = history.find((a) => a.voice === locatingId);
+      if (!target || target.shot) { setLocatingId(null); return; }
+      const logged = target.type === 'threePtMade' || target.type === 'threePtAttempted' ? 3 : 2;
+      if (pts !== logged) {
+        toast.info(`That spot is a ${pts}-point spot, but this was logged as a ${logged}. Tap a ${logged}-point spot, or undo it and log it again.`, { duration: 4000 });
+        return;
+      }
+      setHistory((prev) => prev.map((a) => (a.voice === locatingId && !a.shot ? { ...a, shot: { id: newShotId(), x: spot.x, y: spot.y } } : a)));
+      setLocatingId(null);
+      triggerHaptic('light');
+      return;
+    }
     holdPending({ x: spot.x, y: spot.y, pts });
     triggerHaptic('light');
-  }, [holdPending, triggerHaptic]);
+  }, [holdPending, triggerHaptic, locatingId, history]);
 
   const cancelPending = useCallback(() => holdPending(null), [holdPending]);
 
@@ -504,6 +544,103 @@ export function LiveStatCapture({
       shot: { id: newShotId(), x: spot.x, y: spot.y },
     });
   }, [holdPending, recordStat]);
+
+  // ---- Voice Mode -------------------------------------------------------
+  // A spoken call goes through recordStat, exactly like a tap, so totals, the action list, undo and autosave treat it the same.
+  const recordStatRef = useRef(recordStat);
+  useEffect(() => { recordStatRef.current = recordStat; }, [recordStat]);
+  const playerNameRef = useRef(playerName);
+  useEffect(() => { playerNameRef.current = playerName; }, [playerName]);
+
+  const handleVoiceFinal = useCallback((text: string, unsure: boolean) => {
+    const parsed = parseCall(text, playerNameRef.current);
+    // When the browser itself was not confident, nothing is counted without an OK.
+    const events = unsure ? [] : parsed.events;
+    const reviews = !unsure ? parsed.reviews : [{
+      reason: parsed.events.length || parsed.reviews.some((r) => r.options.length) ? 'unclear' as const : 'unknown' as const,
+      options: [...parsed.events, ...parsed.reviews.flatMap((r) => r.options)].filter((v, i, all) => all.indexOf(v) === i),
+    }];
+    for (const type of events) recordStatRef.current({ type, value: 1, label: VOICE_LABELS[type], voice: newShotId() });
+    if (reviews.length) {
+      const added = reviews.map((r) => ({ id: newShotId(), heard: text.slice(0, 160), ...r }));
+      // Background chatter must not pile up: only the newest "didn't catch a stat" is kept.
+      setVoiceReviews((prev) => [...prev.filter((r) => r.reason !== 'unknown' || !added.some((a) => a.reason === 'unknown')), ...added].slice(-6));
+    }
+  }, []);
+
+  const voice = useVoiceMode({ onFinal: handleVoiceFinal });
+  const { pause: pauseVoice, stop: stopVoice } = voice;
+
+  const confirmVoiceReview = useCallback((reviewId: string, stat: VoiceStat) => {
+    // One OK logs one stat, however fast the button is tapped.
+    if (voiceHandledRef.current.has(reviewId)) return;
+    voiceHandledRef.current.add(reviewId);
+    setVoiceReviews((prev) => prev.filter((r) => r.id !== reviewId));
+    recordStat({ type: stat, value: 1, label: VOICE_LABELS[stat], voice: newShotId() });
+  }, [recordStat]);
+
+  const dismissVoiceReview = useCallback((reviewId: string) => {
+    voiceHandledRef.current.add(reviewId);
+    setVoiceReviews((prev) => prev.filter((r) => r.id !== reviewId));
+  }, []);
+
+  const undoVoice = useCallback((id: string) => {
+    if (voiceHandledRef.current.has(id)) return;
+    const action = history.find((a) => a.voice === id);
+    if (!action) return;
+    voiceHandledRef.current.add(id);
+    (action.half === 1 ? setFirstHalfStats : setSecondHalfStats)((prev) => withoutAction(prev, action));
+    setHistory((prev) => prev.filter((a) => a.voice !== id));
+    setLocatingId((current) => (current === id ? null : current));
+    triggerHaptic('light');
+    toast.info(`Undid ${action.label}`, { duration: 1500, icon: '↩️' });
+  }, [history, triggerHaptic]);
+
+  const startLocating = useCallback((id: string) => {
+    holdPending(null);
+    setLocatingId(id);
+  }, [holdPending]);
+
+  const locating = locatingId ? history.find((a) => a.voice === locatingId && !a.shot) ?? null : null;
+  useEffect(() => { if (locatingId && !locating) setLocatingId(null); }, [locatingId, locating]);
+
+  const voiceLogged = history.filter((a) => a.voice).map((a) => ({
+    id: a.voice!,
+    label: a.label,
+    half: a.half,
+    isFieldGoal: a.type === 'fgMade' || a.type === 'fgAttempted' || a.type === 'threePtMade' || a.type === 'threePtAttempted',
+    located: !!a.shot,
+  }));
+  const voiceBarShown = voice.status !== 'off' || !!voice.notice || voiceReviews.length > 0;
+
+  // Halftime and anything that covers the scorer pause listening; it only starts again when Resume is tapped.
+  const coveredByDialog = showCancelConfirm || showGameOverDialog || showHalftimeDialog || showFinalScoreDialog || !!editingStat;
+  useEffect(() => {
+    if (coveredByDialog) pauseVoice('Voice Mode is paused because the scorer was covered. Tap Resume to carry on.');
+  }, [coveredByDialog, pauseVoice]);
+  const lastHalfRef = useRef(currentHalf);
+  useEffect(() => {
+    if (lastHalfRef.current === currentHalf) return;
+    lastHalfRef.current = currentHalf;
+    pauseVoice('Voice Mode is paused for the change of half. Tap Resume when play starts.');
+  }, [currentHalf, pauseVoice]);
+  // A different player or game never inherits a microphone or calls waiting for an OK.
+  const voiceOwnerRef = useRef(`${profile?.id ?? ''}|${opponent}`);
+  useEffect(() => {
+    const owner = `${profile?.id ?? ''}|${opponent}`;
+    if (voiceOwnerRef.current === owner) return;
+    voiceOwnerRef.current = owner;
+    stopVoice('Voice Mode turned off because the player or game changed.');
+    setVoiceReviews([]);
+    setLocatingId(null);
+  }, [profile?.id, opponent, stopVoice]);
+
+  useEffect(() => {
+    if (!locatingId) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setLocatingId(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [locatingId]);
 
   useEffect(() => {
     if (!pending) return;
@@ -715,6 +852,7 @@ export function LiveStatCapture({
       finalScore: { us, them },
     };
     setShowGameOverDialog(false);
+    stopVoice();
     isAutosaveEnabledRef.current = false;
     clearSavedData();
     onSave(totalStats, savePayload, true);
@@ -732,6 +870,7 @@ export function LiveStatCapture({
       finalScore: finalScore ?? undefined,
     };
     setShowGameOverDialog(false);
+    stopVoice();
     
     // Clear autosave data when successfully saving
     isAutosaveEnabledRef.current = false;
@@ -812,6 +951,8 @@ export function LiveStatCapture({
         paddingRight: 'env(safe-area-inset-right)',
         paddingBottom: 'env(safe-area-inset-bottom)',
         paddingLeft: 'env(safe-area-inset-left)',
+        // Room the Voice Mode bar takes from the court and buttons when it is showing.
+        ['--voice-h' as string]: voiceBarShown ? '2.8125rem' : '0px',
       }}
     >
       {/* Visual Feedback Overlays */}
@@ -882,6 +1023,15 @@ export function LiveStatCapture({
         <Button
           variant="ghost"
           size="icon"
+          className={cn('relative h-11 w-9 shrink-0', voice.status === 'listening' && 'text-green-400', (voice.status === 'paused' || voice.status === 'starting') && 'text-amber-400')}
+          onClick={() => setShowVoiceSetup(true)}
+          aria-label={`Voice Mode: ${STATE_TEXT[voice.status]}. Open voice controls`}
+        >
+          <Mic className="w-4 h-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
           className="h-11 w-9 shrink-0"
           onClick={() => fileInputRef.current?.click()}
           disabled={isUploadingPhoto}
@@ -900,6 +1050,20 @@ export function LiveStatCapture({
         </Button>
       </header>
 
+      {voiceBarShown && (
+        <VoiceBar
+          voice={voice}
+          logged={voiceLogged}
+          reviews={voiceReviews}
+          onUndo={undoVoice}
+          onLocate={startLocating}
+          onConfirm={confirmVoiceReview}
+          onDismiss={dismissVoiceReview}
+          onOpenSetup={() => setShowVoiceSetup(true)}
+        />
+      )}
+      <VoiceSetupDialog open={showVoiceSetup} onOpenChange={setShowVoiceSetup} voice={voice} />
+
       {/* Upright phone: the totals get their own line, and a nudge to turn the phone */}
       <div className="shrink-0 border-b border-border bg-card px-2 landscape:hidden">{totals}</div>
       {showRotateHint && (
@@ -910,7 +1074,7 @@ export function LiveStatCapture({
       )}
 
       {/* Sideways: court on the left (about 55%), every other control on the right. Upright: court on top. */}
-      <main className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 landscape:my-auto landscape:grid landscape:h-[min(calc(100dvh-4rem),calc((100vw-1.5rem)*0.462+4.875rem))] landscape:flex-none landscape:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] landscape:grid-rows-[minmax(0,1fr)] widescreen:h-[min(calc(100dvh-4rem),calc((100vw-1.5rem)*0.462-3.3rem))]">
+      <main className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 landscape:my-auto landscape:grid landscape:h-[min(calc(100dvh-4rem-var(--voice-h)),calc((100vw-1.5rem)*0.462+4.875rem))] landscape:flex-none landscape:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] landscape:grid-rows-[minmax(0,1fr)] widescreen:h-[min(calc(100dvh-4rem-var(--voice-h)),calc((100vw-1.5rem)*0.462-3.3rem))]">
         {/* Court and its Made / Miss confirmation: never scrolls away */}
         {/* On a wide, short screen the Made / Miss column sits beside the court so the court keeps the full height. */}
         <section aria-label="Shot chart" data-testid="court-pane" className="flex min-h-0 min-w-0 flex-col gap-1.5 portrait:shrink-0 widescreen:flex-row">
@@ -943,6 +1107,15 @@ export function LiveStatCapture({
                   ✕ Miss
                 </button>
                 <button type="button" onClick={cancelPending} aria-label="Cancel shot" className="w-12 shrink-0 rounded-lg border border-border text-muted-foreground widescreen:h-11 widescreen:w-auto">
+                  <X className="mx-auto h-5 w-5" />
+                </button>
+              </div>
+            ) : locating ? (
+              <div role="group" aria-label="Add shot location" className="flex h-full items-stretch gap-1.5 widescreen:flex-col" data-testid="locate-dock">
+                <p aria-live="polite" className="flex min-w-0 flex-1 items-center justify-center rounded-lg border border-primary/50 bg-primary/15 px-2 text-center text-xs font-semibold text-primary widescreen:px-1 widescreen:text-[11px]">
+                  Tap where the {locating.label} was taken
+                </p>
+                <button type="button" onClick={() => setLocatingId(null)} aria-label="Cancel adding location" className="w-12 shrink-0 rounded-lg border border-border text-muted-foreground widescreen:h-11 widescreen:w-auto">
                   <X className="mx-auto h-5 w-5" />
                 </button>
               </div>

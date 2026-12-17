@@ -73,3 +73,11 @@
 - [x] Checked with two made-up players on one account: 17 new tests, and a browser at desktop, tablet and phone size.
 - [ ] Not checked: recording a new game in Live Stats and then opening Shots (covered by tests and by reloading saved games only); a physical phone.
 - [ ] Not accepted, merged or published: waiting on the owner's review.
+
+## Draft 7: Voice Mode in the My Game live scorer (this draft only)
+
+- [x] Optional Voice Mode: explicit start per game, Listening / Paused / Off, Pause and Stop, hands-free and push-to-talk, browser speech recognition only, nothing spoken stored.
+- [x] Clear calls logged through the normal recording and undo; unclear, negated, other-player and low-confidence speech held for an OK; per-call undo; court tap to place a spoken shot.
+- [x] Checked with a stand-in microphone and made-up phrases: 55 new tests, and the real scorer in a browser at 844x390, 667x375, 390x844 and desktop.
+- [ ] Not checked: a real microphone or real speech anywhere, a physical iPhone or Android phone, the installed app, a gym.
+- [ ] Not accepted, merged or published: waiting on the owner's review.
