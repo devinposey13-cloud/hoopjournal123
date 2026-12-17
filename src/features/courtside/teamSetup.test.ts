@@ -18,7 +18,8 @@ function fixture({ family = false, hasTeam = false } = {}) {
   return {
     document: w.document,
     get: (id:string) => w.document.getElementById(id) as HTMLInputElement,
-    enter: () => w.document.querySelector("form")!.dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true})),
+    // Enter in a setup field: the frame blocks form submission, so this must be a key handler.
+    enter: (id = w.document.getElementById("setup-player") ? "setup-jersey" : "setup-name") => w.document.getElementById(id)!.dispatchEvent(new w.KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true})),
     click: (label:string) => ([...w.document.querySelectorAll("button")].find(b=>b.textContent?.trim()===label) as HTMLButtonElement).click(),
     saves: (w as unknown as {observedBooks: Array<{teams: Array<{name:string;season:string;players:Array<{name:string;num:string}>}>}>}).observedBooks,
     close: () => w.close(),
@@ -48,6 +49,23 @@ describe("Courtside first-team setup",()=>{
       expect(f.saves).toHaveLength(1);
       expect(f.saves[0].teams[0].players).toHaveLength(0);
       expect(f.document.body.textContent).toContain("Add players");
+    }finally{f.close();}
+  });
+  it("never relies on form submission, which the scorebook frame blocks",()=>{
+    const f=fixture();try{
+      const noForms=()=>{expect(f.document.querySelectorAll("form")).toHaveLength(0);
+        for(const b of f.document.querySelectorAll("#app button")) expect(b.getAttribute("type")).toBe("button");};
+      noForms();
+      f.click("Continue to roster");
+      expect(f.document.body.textContent).toContain("Enter your team name and season.");
+      f.get("setup-name").value="Demo Falcons";f.enter("setup-season");
+      expect(f.document.body.textContent).toContain("Add your roster");noForms();
+      f.click("Add player");
+      expect(f.document.body.textContent).toContain("Enter a player name and a jersey number");
+      f.get("setup-player").value="Player One";f.get("setup-jersey").value="12";f.click("Add player");
+      f.get("setup-player").value="Player Two";f.get("setup-jersey").value="5";f.enter("setup-player");
+      expect([...f.document.querySelectorAll(".setup-roster li")]).toHaveLength(2);noForms();
+      expect(f.saves).toHaveLength(0);
     }finally{f.close();}
   });
   it("does not offer setup to a returning team or a read-only viewer",()=>{

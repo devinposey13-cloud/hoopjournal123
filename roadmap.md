@@ -7,4 +7,7 @@
 - [x] Verify the restored sign-in screen with outside services blocked and confirm startup checks pass.
 - [x] Apply the team profile onboarding patch exactly in this draft only.
 - [x] Verify both starting choices, team setup, roster add/skip, dashboard return and parent read-only access with fictional accounts.
-- [ ] Team setup "Continue to roster" and "Add player" do nothing in the real app (the scorebook frame blocks form submission). Waiting on the user's choice of fix.
+- [x] Fix team setup "Continue to roster" and "Add player" with plain buttons and key handlers; scorebook frame restrictions unchanged.
+- [x] Verify with real clicks, taps and keyboard using the fictional accounts.
+- [x] Read-only check: how the owner can sign in to this draft on their own device.
+- [ ] Owner sign-in to this draft on their own device: waiting on the owner to choose an approach (nothing changed yet).

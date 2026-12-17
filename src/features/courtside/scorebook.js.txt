@@ -57,14 +57,14 @@ function showTeamSetup() {
       <p class="setup-step">COURTSIDE · STEP 1 OF 2</p>
       <h1 id="setup-heading" tabindex="-1">Create your team</h1>
       <p>Start with a name. You can add team colors and a logo later.</p>
-      <form onsubmit="return setupTeamDetails(event)">
+      <div class="setup-fields">
         <label for="setup-name">Team name</label>
-        <input id="setup-name" maxlength="60" required value="${esc(draft?.name || "")}" placeholder="e.g. Falcons">
+        <input id="setup-name" maxlength="60" required aria-describedby="setup-error" enterkeyhint="next" onkeydown="setupEnter(event, setupTeamDetails)" value="${esc(draft?.name || "")}" placeholder="e.g. Falcons">
         <label for="setup-season">Season</label>
-        <input id="setup-season" maxlength="24" required value="${esc(draft?.season || currentSeason())}">
+        <input id="setup-season" maxlength="24" required aria-describedby="setup-error" enterkeyhint="next" onkeydown="setupEnter(event, setupTeamDetails)" value="${esc(draft?.season || currentSeason())}">
         <p class="setup-error" id="setup-error" role="alert"></p>
-        <button class="primary" type="submit">Continue to roster</button>
-      </form>
+        <button class="primary" type="button" onclick="setupTeamDetails(event)">Continue to roster</button>
+      </div>
     </section>`;
   }
   return `<section class="team-setup" aria-labelledby="setup-heading">
@@ -72,22 +72,31 @@ function showTeamSetup() {
     <h1 id="setup-heading" tabindex="-1">Add your roster</h1>
     <p>${esc(draft.name)} · ${esc(draft.season)}<br>Add players now or come back to it later.</p>
     ${draft.players.length ? `<ul aria-label="Players added" class="setup-roster">${draft.players.map((p,i)=>`<li><span><strong>#${esc(p.num)}</strong> ${esc(p.name)}</span><button type="button" aria-label="Remove ${esc(p.name)}" onclick="removeSetupPlayer(${i})">Remove</button></li>`).join("")}</ul>` : ""}
-    <form onsubmit="return setupRosterSubmit(event, false)">
+    <div class="setup-fields">
       <label for="setup-player">Player name</label>
-      <input id="setup-player" maxlength="60" placeholder="e.g. Jordan Lee">
+      <input id="setup-player" maxlength="60" aria-describedby="setup-error" enterkeyhint="done" onkeydown="setupEnter(event, setupAddPlayer)" placeholder="e.g. Jordan Lee">
       <label for="setup-jersey">Jersey number</label>
-      <input id="setup-jersey" maxlength="3" inputmode="numeric" placeholder="e.g. 12">
+      <input id="setup-jersey" maxlength="3" inputmode="numeric" aria-describedby="setup-error" enterkeyhint="done" onkeydown="setupEnter(event, setupAddPlayer)" placeholder="e.g. 12">
       <p class="setup-error" id="setup-error" role="alert"></p>
       <div class="setup-actions">
-        <button type="submit">Add player</button>
+        <button type="button" onclick="setupAddPlayer(event)">Add player</button>
         <button type="button" class="primary" onclick="setupRosterSubmit(event, true)">Go to team dashboard</button>
       </div>
       <div class="setup-actions setup-secondary">
         <button type="button" onclick="setupBack()">Back</button>
         ${!draft.players.length ? '<button type="button" onclick="finishTeamSetup()">Add roster later</button>' : ""}
       </div>
-    </form>
+    </div>
   </section>`;
+}
+// The scorebook frame does not allow form submission, so setup uses plain
+// buttons; Enter in a field runs the same handler as that step's main button.
+function setupEnter(event, action) {
+  if (event.key !== "Enter" || event.isComposing || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
+  action(event);
+}
+function setupAddPlayer(event) {
+  return setupRosterSubmit(event, false);
 }
 function setupTeamDetails(event) {
   event.preventDefault();
