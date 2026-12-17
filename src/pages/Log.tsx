@@ -7,8 +7,7 @@ import { useAdmin } from '@/hooks/useAdmin';
 import { DashboardSkeleton } from '@/components/skeletons/DashboardSkeleton';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Navigation, Tab } from '@/components/Navigation';
-import { MobileJournalHeader } from '@/components/HoopJournalBrand';
-import { BottomNavigation } from '@/components/BottomNavigation';
+import { wrap } from '@/features/courtside/ui';
 import { cn } from '@/lib/utils';
 
 const validSubTabs: LogSubTab[] = ['history', 'schedule', 'add'];
@@ -86,11 +85,9 @@ export default function Log() {
   }
 
   return (
-    <div className={cn("min-h-screen bg-background", isMobile ? "pb-20" : "")}>
+    <div className="min-h-screen bg-background">
       {/* Desktop Navigation */}
-      {isMobile && <MobileJournalHeader />}
-      {!isMobile && (
-        <Navigation
+      <Navigation
           activeTab="games"
           onTabChange={handleTabChange}
           seasons={seasons}
@@ -100,10 +97,9 @@ export default function Log() {
           onDeleteSeason={deleteSeason}
           isAdmin={isAdmin}
         />
-      )}
 
       {/* Main Content */}
-      <div className="container mx-auto px-4 py-6">
+      <div className={wrap + " py-6"}>
         <LogSection
           games={games}
           schedule={schedule}
@@ -122,18 +118,6 @@ export default function Log() {
       </div>
 
       {/* Mobile Bottom Navigation */}
-      {isMobile && (
-        <BottomNavigation
-          activeTab="games"
-          onTabChange={handleTabChange}
-          seasons={seasons}
-          activeSeason={activeSeason}
-          onSeasonChange={handleSeasonChange}
-          onCreateSeason={handleCreateSeason}
-          onDeleteSeason={deleteSeason}
-          isAdmin={isAdmin}
-        />
-      )}
     </div>
   );
 }

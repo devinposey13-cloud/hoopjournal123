@@ -1,17 +1,45 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import styles from "./scorebook.css?raw";
 import teamSetupStyles from "./teamSetup.css?raw";
+import themeStyles from "./theme.css?raw";
 import source from "./scorebook.js.txt?raw";
 import type { Book } from "./cloud";
 import type { PaperBookGame } from "./paperBook";
 
 // Preserve the original touch UI, isolated from auth tokens and the host DOM.
 // Only the host may call the database. Never transfer credentials into srcdoc.
-const html = `<!doctype html><html lang="en"><meta charset="utf-8">
+const tokens = [
+  "background", "foreground", "card", "secondary", "muted-foreground", "accent",
+  "border", "input", "primary", "primary-foreground", "ring", "destructive",
+];
+// The frame cannot inherit the host's theme, so its tokens are copied in when the
+// scorebook opens: the current theme as --hj-*, and the dark set as --hjd-*.
+function palette() {
+  const read = (element: Element, prefix: string) => {
+    const style = getComputedStyle(element);
+    return tokens
+      .map((name) => [name, style.getPropertyValue("--" + name).trim()])
+      .filter(([, value]) => value)
+      .map(([name, value]) => `--${prefix}-${name}:hsl(${value})`)
+      .join(";");
+  };
+  const root = document.documentElement;
+  const dark = document.createElement("div");
+  dark.className = "dark";
+  dark.hidden = true;
+  document.body.append(dark);
+  const scheme = root.classList.contains("dark") ? "dark" : "light";
+  const css = `:root{color-scheme:${scheme};${read(root, "hj")};${read(dark, "hjd")}}`;
+  dark.remove();
+  return css;
+}
+const page = () => `<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
 <style>${styles}
-${teamSetupStyles}</style>
+${teamSetupStyles}
+${themeStyles}
+${palette()}</style>
 <main><div class="top"><div class="word"><i></i>COURTSIDE</div><nav id="nav"></nav></div><div id="app"></div></main>
 <script>${source}</script></html>`;
 
@@ -25,6 +53,8 @@ type Props = {
 };
 export function Frame(props: Props) {
   const port = useRef<MessagePort>();
+  // Built once per scorebook, so a theme change never reloads a game in progress.
+  const [html] = useState(page);
   const current = useRef(props);
   current.current = props;
   useEffect(() => () => port.current?.close(), []);

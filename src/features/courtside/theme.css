@@ -1,0 +1,179 @@
+/* Hoop Journal palette for the scorebook. The host passes its theme tokens in as
+   --hj-* (the current light or dark theme) and --hjd-* (always the dark set).
+   Team colour (--club, --accent) stays on the crest, stripes, faces and score markers only. */
+:root,
+body {
+  background: var(--hj-background);
+}
+body {
+  color: var(--hj-foreground);
+}
+a {
+  color: var(--hj-primary);
+}
+:focus-visible {
+  outline: 2px solid var(--hj-ring);
+  outline-offset: 2px;
+}
+option {
+  background: var(--hj-card);
+  color: var(--hj-foreground);
+}
+svg {
+  background: var(--hjd-card);
+}
+.top {
+  border-bottom-color: var(--hj-border);
+}
+.word i {
+  border-color: var(--hj-background);
+  background:
+    linear-gradient(90deg, transparent 46%, var(--hj-background) 46% 54%, transparent 54%),
+    var(--club);
+  color: var(--hj-background);
+}
+nav button,
+nav button.on,
+nav button:last-child {
+  color: var(--hj-muted-foreground);
+}
+nav button.on {
+  color: var(--hj-foreground);
+  box-shadow: inset 0 -3px var(--hj-primary);
+}
+#app:not(:has(.arena)) section {
+  border-top-color: var(--hj-border);
+}
+#app:not(:has(.arena)) :is(input, select, button) {
+  background: var(--hj-card);
+  border-color: var(--hj-input);
+  color: var(--hj-foreground);
+}
+#app:not(:has(.arena)) button.primary {
+  background: var(--hj-primary);
+  border-color: var(--hj-primary);
+  color: var(--hj-primary-foreground);
+}
+#app:not(:has(.arena)) :is(small, .muted),
+.home em,
+.person em {
+  color: var(--hj-muted-foreground);
+}
+#app:not(:has(.arena)) .metrics div {
+  background: var(--hj-card);
+}
+#app:not(:has(.arena)) .metrics b {
+  color: var(--hj-foreground) !important;
+}
+#app:not(:has(.arena)) :is(td, th) {
+  border-color: var(--hj-border);
+}
+#app:not(:has(.arena)) button:hover,
+nav button:hover {
+  background: var(--hj-secondary);
+  border-color: var(--hj-primary);
+}
+#app:not(:has(.arena)) button.primary:hover {
+  background: color-mix(in srgb, var(--hj-primary) 88%, var(--hj-foreground));
+}
+#app:not(:has(.arena)) .switcher select,
+#app .home .rankMode {
+  color: var(--hj-foreground);
+}
+#app .home button:not(.primary):hover {
+  background: var(--hj-secondary);
+}
+#app .home .liveRow {
+  background: color-mix(in srgb, var(--club) 12%, var(--hj-background));
+}
+#app .home .liveRow small {
+  color: var(--hj-foreground);
+}
+#app .home .line small {
+  color: var(--hj-muted-foreground);
+}
+.strip {
+  border-block-color: var(--hj-border);
+}
+.strip div + div {
+  border-left-color: var(--hj-border);
+}
+#app .home .line,
+.bottom,
+.person,
+.leader,
+#app .home button.leader {
+  border-top-color: var(--hj-border);
+}
+.face {
+  background: color-mix(in srgb, var(--club) 15%, var(--hj-card));
+  color: color-mix(in srgb, var(--club) 55%, var(--hj-foreground));
+}
+img.face {
+  outline-color: var(--hj-border);
+}
+#app button[aria-pressed="true"] {
+  border-color: var(--hj-primary);
+  background: color-mix(in srgb, var(--hj-primary) 14%, var(--hj-background));
+}
+#app:not(:has(.arena)) .team-setup {
+  border-color: var(--hj-border);
+  background: var(--hj-card);
+}
+.team-setup p {
+  color: var(--hj-muted-foreground);
+}
+.team-setup .setup-step {
+  color: var(--hj-primary);
+}
+.team-setup .setup-roster li {
+  border-bottom-color: var(--hj-border);
+}
+.team-setup .setup-error {
+  color: var(--hj-destructive);
+}
+
+/* Live scoreboard: always the dark Hoop Journal set, for contrast courtside. */
+.arena,
+.arena .sheet {
+  background: var(--hjd-background);
+  color: var(--hjd-foreground);
+}
+.arena button,
+.arena :is(input, select) {
+  background: var(--hjd-card);
+  border-color: var(--hjd-border);
+  color: var(--hjd-foreground);
+}
+.arena button:active {
+  background: var(--hjd-accent);
+}
+.arena .active,
+.arena .sheet .active {
+  background: var(--accent);
+  color: #0a121b;
+  border-color: transparent;
+}
+.finish,
+.arena footer,
+.arena .athlete small,
+.arena .sheet th {
+  color: var(--hjd-muted-foreground);
+}
+.arena .athlete.active small {
+  color: #101010;
+}
+.arena .sheet section {
+  background: var(--hjd-card);
+  border-color: var(--hjd-border);
+}
+.arena :is(td, th) {
+  border-color: var(--hjd-border);
+}
+.arena :focus-visible {
+  outline-color: var(--hjd-ring);
+}
+.match {
+  background: var(--hj-card);
+  border-color: var(--hj-border);
+}

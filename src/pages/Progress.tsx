@@ -7,8 +7,7 @@ import { useAdmin } from '@/hooks/useAdmin';
 import { DashboardSkeleton } from '@/components/skeletons/DashboardSkeleton';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Navigation, Tab } from '@/components/Navigation';
-import { MobileJournalHeader } from '@/components/HoopJournalBrand';
-import { BottomNavigation } from '@/components/BottomNavigation';
+import { wrap } from '@/features/courtside/ui';
 import { cn } from '@/lib/utils';
 
 const validSubTabs: ProgressSubTab[] = ['overview', 'stats', 'trends', 'clips', 'achievements'];
@@ -86,11 +85,9 @@ export default function Progress() {
   }
 
   return (
-    <div className={cn("min-h-screen bg-background", isMobile ? "pb-20" : "")}>
+    <div className="min-h-screen bg-background">
       {/* Desktop Navigation */}
-      {isMobile && <MobileJournalHeader />}
-      {!isMobile && (
-        <Navigation
+      <Navigation
           activeTab="stats"
           onTabChange={handleTabChange}
           seasons={seasons}
@@ -100,10 +97,9 @@ export default function Progress() {
           onDeleteSeason={deleteSeason}
           isAdmin={isAdmin}
         />
-      )}
 
       {/* Main Content */}
-      <div className="container mx-auto px-4 py-6">
+      <div className={wrap + " py-6"}>
         <ProgressHub
           games={games}
           clips={clips}
@@ -118,18 +114,6 @@ export default function Progress() {
       </div>
 
       {/* Mobile Bottom Navigation */}
-      {isMobile && (
-        <BottomNavigation
-          activeTab="stats"
-          onTabChange={handleTabChange}
-          seasons={seasons}
-          activeSeason={activeSeason}
-          onSeasonChange={handleSeasonChange}
-          onCreateSeason={handleCreateSeason}
-          onDeleteSeason={deleteSeason}
-          isAdmin={isAdmin}
-        />
-      )}
     </div>
   );
 }

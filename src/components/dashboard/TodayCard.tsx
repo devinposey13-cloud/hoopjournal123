@@ -19,6 +19,8 @@ interface TodayCardProps {
   onLogPractice?: () => void;
   latestUnseenInsight?: StoredInsight | null;
   onViewInsight?: (id: string) => void;
+  /** The dashboard shows these actions beside the player hero instead. */
+  hideActions?: boolean;
 }
 
 export function TodayCard({
@@ -32,6 +34,7 @@ export function TodayCard({
   onLogPractice,
   latestUnseenInsight,
   onViewInsight,
+  hideActions = false,
 }: TodayCardProps) {
   const navigate = useNavigate();
 
@@ -88,22 +91,17 @@ export function TodayCard({
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-2xl p-6",
-        "bg-gradient-to-br from-primary/10 via-background to-accent/5",
-        "border border-border/50",
+        "relative overflow-hidden rounded-md border border-border bg-card p-5",
         isGameDay && "ring-2 ring-primary/30",
         displayGame && "cursor-pointer"
       )}
       onClick={handleCardClick}
     >
-      {/* Background decoration */}
-      <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
-      
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <div className="flex flex-col gap-0.5">
           <div className="flex items-center gap-2">
-            <h2 className="text-xl font-bold">Up Next</h2>
+            <h2 className="text-xl font-bold tracking-[-0.04em]">Up Next</h2>
             {isGameDay && (
               <Badge variant="default" className="bg-primary/20 text-primary border-primary/30">
                 Game Day
@@ -225,6 +223,8 @@ export function TodayCard({
         </div>
       )}
 
+      {!hideActions && (
+        <>
       {/* Quick Actions */}
       <div className="flex items-center gap-2">
         {isGameDay && onStartLiveCapture ? (
@@ -269,6 +269,8 @@ export function TodayCard({
           <Target className="w-4 h-4" />
           Log Practice
         </Button>
+      )}
+        </>
       )}
     </div>
   );

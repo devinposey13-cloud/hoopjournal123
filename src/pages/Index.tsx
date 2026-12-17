@@ -8,8 +8,6 @@ import { readTeamLink } from '@/features/courtside/teamLinks';
 import { VerifiedStats } from '@/features/courtside/VerifiedStats';
 import { Navigation, Tab } from '@/components/Navigation';
 import { BroadcastNotifications } from '@/components/BroadcastNotifications';
-import { MobileJournalHeader } from '@/components/HoopJournalBrand';
-import { BottomNavigation } from '@/components/BottomNavigation';
 import { PlayerHeader } from '@/components/PlayerHeader';
 import { GameCard } from '@/components/GameCard';
 import { AddGameDialog } from '@/components/AddGameDialog';
@@ -17,7 +15,6 @@ import { AddScheduleDialog } from '@/components/AddScheduleDialog';
 import { CoachHub } from '@/components/coach/CoachHub';
 import { SettingsPanel } from '@/components/SettingsPanel';
 import { AuthForm } from '@/components/AuthForm';
-import { JournalHeader } from '@/components/JournalHeader';
 import { AdminPanel } from '@/components/AdminPanel';
 import { AdminQuickMode } from '@/components/admin/AdminQuickMode';
 import { AdminClaimManagement } from '@/components/admin/AdminClaimManagement';
@@ -60,12 +57,12 @@ import { usePlayerTeams } from '@/hooks/usePlayerTeams';
 import { useRetroactiveXp } from '@/hooks/useRetroactiveXp';
 import { isAfter, isBefore, isToday, startOfDay, isSameDay, format } from 'date-fns';
 import { Button } from '@/components/ui/button';
-import { LogOut, Trophy, X, Radio, Users, TrendingUp, MessageSquare, Gamepad2, Shield, Target } from 'lucide-react';
+import { LogOut, Users, TrendingUp, MessageSquare, Gamepad2, Shield, Target, PenLine } from 'lucide-react';
+import { button as quickLink, primary, wrap } from '@/features/courtside/ui';
 import { PracticeMode } from '@/components/practice/PracticeMode';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { DashboardSkeleton, GamesTabSkeleton, ScheduleTabSkeleton, GamesHubTabSkeleton, CoachTabSkeleton, StatsTabSkeleton } from '@/components/skeletons/DashboardSkeleton';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { AnimatedContainer, AnimatedItem, AnimatedSection } from '@/components/ui/animated-container';
 import {
   Select,
   SelectContent,
@@ -684,11 +681,8 @@ export default function Index() {
 
   if (dataLoading) {
     return (
-      <div className={`min-h-screen bg-background ${isMobile ? 'pb-20' : ''}`}>
-        <ModeSwitch />
-        {isMobile && <MobileJournalHeader />}
-        {!isMobile && (
-          <Navigation 
+      <div className="min-h-screen bg-background">
+        <Navigation 
             activeTab={activeTab} 
             onTabChange={setActiveTab}
             seasons={seasons}
@@ -699,23 +693,9 @@ export default function Index() {
             isAdmin={isAdmin}
             adminNotificationCount={adminNotificationCount}
           />
-        )}
-        <main className="container mx-auto px-4 py-6">
+        <main className={wrap + " py-4"}>
           {renderLoadingSkeleton()}
         </main>
-        {isMobile && (
-          <BottomNavigation 
-            activeTab={activeTab} 
-            onTabChange={setActiveTab}
-            seasons={seasons}
-            activeSeason={activeSeason}
-            onSeasonChange={switchSeason}
-            onCreateSeason={async (name) => { await createSeason(name); }}
-            onDeleteSeason={deleteSeason}
-            isAdmin={isAdmin}
-            adminNotificationCount={adminNotificationCount}
-          />
-        )}
       </div>
     );
   }
@@ -733,12 +713,8 @@ export default function Index() {
   }
 
   return (
-    <div className={`min-h-screen bg-background ${isMobile ? 'pb-20' : ''}`}>
-      {/* Desktop: Top Navigation */}
-      <ModeSwitch />
-      {isMobile && <MobileJournalHeader />}
-      {!isMobile && (
-        <Navigation 
+    <div className="min-h-screen bg-background">
+      <Navigation 
           activeTab={activeTab} 
           onTabChange={handleTabChange}
           seasons={seasons}
@@ -749,41 +725,96 @@ export default function Index() {
           isAdmin={isAdmin}
           adminNotificationCount={adminNotificationCount}
         />
-      )}
 
-      {/* Mobile: Bottom Navigation */}
-      {isMobile && (
-        <BottomNavigation 
-          activeTab={activeTab} 
-          onTabChange={handleTabChange}
-          seasons={seasons}
-          activeSeason={activeSeason}
-          onSeasonChange={switchSeason}
-          onCreateSeason={async (name) => { await createSeason(name); }}
-          onDeleteSeason={deleteSeason}
-          isAdmin={isAdmin}
-          adminNotificationCount={adminNotificationCount}
-        />
-      )}
-
-      <main className="container mx-auto px-4 py-6">
+      <main className={wrap + " py-4"}>
         {activeTab === 'dashboard' && <VerifiedStats />}
-        {/* Dashboard Tab */}
+        {/* Dashboard Tab: the same hierarchy as the Courtside team dashboard */}
         {activeTab === 'dashboard' && (
           <div className="animate-fade-in">
             {showPracticeMode ? (
-              <div className="journal-page rounded-2xl overflow-hidden">
-                <div className="px-6 md:px-10 py-6">
-                  <PracticeMode onBack={() => setShowPracticeMode(false)} />
-                </div>
+              <div className="py-4">
+                <PracticeMode onBack={() => setShowPracticeMode(false)} />
               </div>
-            ) :
-            /* Show Coach AI welcome for new users with no games */
-            games.length === 0 ? (
-              <div className="journal-page rounded-2xl overflow-hidden">
-                <div className="px-6 md:px-10 py-8">
-                  <JournalHeader playerName={profile.name} className="mb-6 animate-fade-in" />
-                  
+            ) : (
+              <div className="space-y-6 pb-6">
+                {/* Team filter, where Courtside puts its team switcher */}
+                {games.length > 0 && teams.length > 0 && (
+                  <div className="-mb-4 flex items-center justify-end pt-2">
+                    <Select value={dashboardTeamFilter} onValueChange={setDashboardTeamFilter}>
+                      <SelectTrigger className="w-[160px] border-0 bg-transparent" aria-label="Team filter">
+                        <Users className="w-4 h-4 mr-2 text-muted-foreground" />
+                        <SelectValue placeholder="All Teams" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Teams</SelectItem>
+                        {teams.map((team) => (
+                          <SelectItem key={team.id} value={team.id}>
+                            {team.name} {team.is_primary && '★'}
+                          </SelectItem>
+                        ))}
+                        <SelectItem value="unassigned">Unassigned</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
+                {/* Player and season hero with the main action */}
+                <PlayerCard
+                  profile={profile}
+                  eyebrow={activeSeason?.name}
+                  teamName={teams.find(t => t.is_primary)?.name}
+                  tierAchievements={achievedTiers.map(t => ({ tier: t.tier }))}
+                  seasonRecord={{ wins: dashboardStats.wins, losses: dashboardStats.losses }}
+                  games={dashboardFilteredGames}
+                  seasonStats={dashboardStats}
+                  xpProgress={xpProgress}
+                  planId={currentPlan}
+                  accessBadge={accessBadge}
+                  action={
+                    todayGames.length > 0 ? (
+                      <button type="button" className={primary + ' w-full py-3'} onClick={handleQuickLiveStatsClick}>
+                        Start live stats →
+                      </button>
+                    ) : (
+                      <button type="button" className={primary + ' w-full py-3'} onClick={() => setActiveTab('games')}>
+                        {games.length === 0 ? 'Log your first game →' : 'Add a game →'}
+                      </button>
+                    )
+                  }
+                />
+
+                {/* Quick links: every shortcut labelled, one tap from the dashboard */}
+                <nav aria-label="Quick links" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                  {[
+                    { label: 'Progress', icon: TrendingUp, go: () => setActiveTab('stats') },
+                    { label: 'Coach', icon: MessageSquare, go: () => setActiveTab('coach') },
+                    { label: 'Training', icon: Gamepad2, go: () => setActiveTab('minigames') },
+                    { label: 'Log Practice', icon: Target, go: () => setShowPracticeMode(true) },
+                    {
+                      label: 'Start Your Hoop Journal™',
+                      icon: PenLine,
+                      title: 'Reflect on your game with Coach AI',
+                      go: () => {
+                        setCoachPrefillPrompt("Today I want to reflect on how I played, what I felt during the game, and what I want to improve next time.");
+                        setActiveTab('coach');
+                      },
+                    },
+                  ].map(({ label, icon: Icon, go, title }) => (
+                    <button
+                      key={label}
+                      type="button"
+                      title={title}
+                      onClick={go}
+                      className={quickLink + ' inline-flex items-center gap-2 text-left text-sm last:col-span-2'}
+                    >
+                      <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                      {label}
+                    </button>
+                  ))}
+                </nav>
+
+                {games.length === 0 ? (
+                  /* Coach AI welcome for new users with no games */
                   <EmptyDashboardWelcome
                     playerName={profile.name || 'Player'}
                     avatarUrl={profile.avatar}
@@ -816,194 +847,100 @@ export default function Index() {
                       setJustCompletedOnboarding(false);
                     }}
                   />
-                </div>
-              </div>
-            ) : (
-              /* Full journal page wrapper - new command center layout */
-              <div className="journal-page rounded-2xl overflow-hidden">
-                <div className="px-6 md:px-10 py-6 space-y-6">
-                  <JournalHeader playerName={profile.name} />
+                ) : (
+                  <>
+                    {/* BROADCAST NOTIFICATIONS */}
+                    <BroadcastNotifications />
 
-                  {/* Primary Header - Player Card */}
-                  <AnimatedSection delay={0.02}>
-                    <div className="relative">
-                      <PlayerCard
-                        profile={profile}
-                        teamName={teams.find(t => t.is_primary)?.name}
-                        tierAchievements={achievedTiers.map(t => ({ tier: t.tier }))}
-                        seasonRecord={{ wins: dashboardStats.wins, losses: dashboardStats.losses }}
-                        games={dashboardFilteredGames}
-                        seasonStats={dashboardStats}
-                        xpProgress={xpProgress}
-                        planId={currentPlan}
-                        accessBadge={accessBadge}
-                        className="shadow-md"
-                      />
-                      {/* Dear Basketball - Reflection Entry Point to Coach AI - Moved below card on mobile */}
-                      <button
-                        onClick={() => {
-                          setCoachPrefillPrompt("Today I want to reflect on how I played, what I felt during the game, and what I want to improve next time.");
-                          setActiveTab('coach');
-                        }}
-                        className="hidden sm:flex absolute top-3 right-3 items-center gap-1.5 px-2.5 py-1 rounded-full bg-background/80 backdrop-blur-sm border border-border/50 text-xs text-muted-foreground hover:text-foreground hover:bg-background transition-colors"
-                        title="Reflect on your game with Coach AI"
-                      >
-                        <span>✏️</span>
-                         <span className="font-bold uppercase tracking-wide text-sm">Start Your Hoop Journal™</span>
-                       </button>
-                       {/* Mobile: Show below card */}
-                       <button
-                         onClick={() => {
-                           setCoachPrefillPrompt("Today I want to reflect on how I played, what I felt during the game, and what I want to improve next time.");
-                           setActiveTab('coach');
-                         }}
-                         className="sm:hidden mt-2 w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-muted/50 border border-border/50 text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                       >
-                         <span>✏️</span>
-                         <span className="font-bold uppercase tracking-wide text-sm">Start Your Hoop Journal™</span>
-                      </button>
-                    </div>
-                  </AnimatedSection>
-                  {/* Team Filter */}
-                  {teams.length > 0 && (
-                    <div className="flex items-center justify-end">
-                      <Select value={dashboardTeamFilter} onValueChange={setDashboardTeamFilter}>
-                        <SelectTrigger className="w-[160px] bg-background/80">
-                          <Users className="w-4 h-4 mr-2 text-muted-foreground" />
-                          <SelectValue placeholder="All Teams" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">All Teams</SelectItem>
-                          {teams.map((team) => (
-                            <SelectItem key={team.id} value={team.id}>
-                              {team.name} {team.is_primary && '★'}
-                            </SelectItem>
-                          ))}
-                          <SelectItem value="unassigned">Unassigned</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
+                    {/* RESET DETECTION BANNER */}
+                    <ResetDetectionBanner />
 
-                  {/* BROADCAST NOTIFICATIONS */}
-                  <BroadcastNotifications />
+                    {/* FREE LIMIT WARNING BANNER */}
+                    <FreeLimitBanner />
 
-                  {/* RESET DETECTION BANNER */}
-                  <ResetDetectionBanner />
+                    <div className="grid gap-x-[7%] gap-y-6 min-[681px]:grid-cols-2">
+                      <div className="min-w-0 space-y-4">
+                        {/* TODAY CARD: its actions live beside the hero and in the quick links */}
+                        <TodayCard
+                          schedule={schedule}
+                          games={dashboardFilteredGames}
+                          currentStreak={dashboardStats.wins}
+                          xpLevel={xpProgress?.current_level}
+                          onLogGame={() => setActiveTab('games')}
+                          onOpenCoach={() => setActiveTab('coach')}
+                          onStartLiveCapture={todayGames.length > 0 ? handleQuickLiveStatsClick : undefined}
+                          onLogPractice={() => setShowPracticeMode(true)}
+                          latestUnseenInsight={insightsHook.latestUnseen}
+                          onViewInsight={(id) => insightsHook.markInsightSeen(id)}
+                          hideActions
+                        />
 
-                  {/* FREE LIMIT WARNING BANNER */}
-                  <FreeLimitBanner />
+                        {/* DAILY INSIGHT / AI SUMMARY */}
+                        <DailyInsight
+                          games={dashboardFilteredGames}
+                          seasonStats={dashboardStats}
+                          playerName={profile.name || 'Player'}
+                        />
 
-                  {/* TODAY CARD - Hero priority */}
-                  <AnimatedSection delay={0.05}>
-                    <TodayCard
-                      schedule={schedule}
-                      games={dashboardFilteredGames}
-                      currentStreak={dashboardStats.wins}
-                      xpLevel={xpProgress?.current_level}
-                      onLogGame={() => setActiveTab('games')}
-                      onOpenCoach={() => setActiveTab('coach')}
-                      onStartLiveCapture={todayGames.length > 0 ? handleQuickLiveStatsClick : undefined}
-                      onLogPractice={() => setShowPracticeMode(true)}
-                      latestUnseenInsight={insightsHook.latestUnseen}
-                      onViewInsight={(id) => insightsHook.markInsightSeen(id)}
-                    />
-                  </AnimatedSection>
-
-
-                  {/* DAILY INSIGHT / AI SUMMARY */}
-                  <AnimatedSection delay={0.15}>
-                    <DailyInsight
-                      games={dashboardFilteredGames}
-                      seasonStats={dashboardStats}
-                      playerName={profile.name || 'Player'}
-                    />
-                  </AnimatedSection>
-
-                  {/* XP Progress - Compact */}
-                  {xpProgress && (
-                    <AnimatedSection delay={0.2}>
-                      <div 
-                        className="journal-card p-4 rounded-xl cursor-pointer hover:ring-2 hover:ring-primary/30 transition-all"
-                        onClick={() => setActiveTab('stats')}
-                        role="button"
-                        tabIndex={0}
-                        onKeyDown={(e) => e.key === 'Enter' && setActiveTab('stats')}
-                      >
-                        <div className="flex items-center gap-4">
-                          <DiamondLevelBadge 
-                            level={xpProgress.current_level} 
-                            progressPercent={getXpProgressInLevel(xpProgress.current_xp).percent}
-                            size="md" 
-                          />
-                          <div className="flex-1">
-                            <XpProgressBar 
-                              currentXp={xpProgress.current_xp} 
-                              level={xpProgress.current_level}
-                              showLabel={true}
-                              animate={true}
-                            />
+                        {/* XP Progress - Compact */}
+                        {xpProgress && (
+                          <div
+                            className="rounded-md border border-border bg-card p-4 cursor-pointer hover:border-primary/50 transition-colors"
+                            onClick={() => setActiveTab('stats')}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => e.key === 'Enter' && setActiveTab('stats')}
+                          >
+                            <div className="flex items-center gap-4">
+                              <DiamondLevelBadge
+                                level={xpProgress.current_level}
+                                progressPercent={getXpProgressInLevel(xpProgress.current_xp).percent}
+                                size="md"
+                              />
+                              <div className="flex-1">
+                                <XpProgressBar
+                                  currentXp={xpProgress.current_xp}
+                                  level={xpProgress.current_level}
+                                  showLabel={true}
+                                  animate={true}
+                                />
+                              </div>
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-2 text-center">Tap to view rewards</p>
                           </div>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-2 text-center">Tap to view rewards</p>
+                        )}
                       </div>
-                    </AnimatedSection>
-                  )}
 
-                  {/* Ring of Honor Eligibility Banner */}
-                  {!ringOfHonorEligibility.loading && (
-                    <RingOfHonorEligibilityBanner
-                      isEligible={ringOfHonorEligibility.isEligible}
-                      isAlreadyMember={ringOfHonorEligibility.isAlreadyMember}
-                      hasOptedIn={profile?.ringOfHonorOptIn ?? false}
-                      onJoinClick={() => setShowRingOfHonorModal(true)}
-                    />
-                  )}
+                      <div className="min-w-0 space-y-4">
+                        {/* RECENT ACTIVITY */}
+                        <RecentActivity
+                          games={dashboardFilteredGames}
+                          clips={clips}
+                          onViewGame={(gameId) => navigate(`/game/${gameId}`)}
+                          onViewAllGames={() => setActiveTab('games')}
+                          onDeleteGame={deleteGame}
+                        />
 
-                  {/* RECENT ACTIVITY */}
-                  <AnimatedSection delay={0.25}>
-                    <RecentActivity
-                      games={dashboardFilteredGames}
-                      clips={clips}
-                      onViewGame={(gameId) => navigate(`/game/${gameId}`)}
-                      onViewAllGames={() => setActiveTab('games')}
-                      onDeleteGame={deleteGame}
-                    />
-                  </AnimatedSection>
-
-                  {/* QUICK LINKS */}
-                  <AnimatedSection delay={0.3}>
-                    <div className="flex items-center justify-center gap-4 pt-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setActiveTab('stats')}
-                        className="flex items-center gap-2 text-muted-foreground hover:text-foreground"
-                      >
-                        <TrendingUp className="w-4 h-4" />
-                        <span className="hidden sm:inline">Progress</span>
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setActiveTab('coach')}
-                        className="flex items-center gap-2 text-muted-foreground hover:text-foreground"
-                      >
-                        <MessageSquare className="w-4 h-4" />
-                        <span className="hidden sm:inline">Coach</span>
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setActiveTab('minigames')}
-                        className="flex items-center gap-2 text-muted-foreground hover:text-foreground"
-                      >
-                        <Gamepad2 className="w-4 h-4" />
-                        <span className="hidden sm:inline">Training</span>
-                      </Button>
+                        {/* Ring of Honor Eligibility Banner */}
+                        {!ringOfHonorEligibility.loading && (
+                          <RingOfHonorEligibilityBanner
+                            isEligible={ringOfHonorEligibility.isEligible}
+                            isAlreadyMember={ringOfHonorEligibility.isAlreadyMember}
+                            hasOptedIn={profile?.ringOfHonorOptIn ?? false}
+                            onJoinClick={() => setShowRingOfHonorModal(true)}
+                          />
+                        )}
+                      </div>
                     </div>
-                  </AnimatedSection>
-                </div>
+
+                    <div className="flex items-center justify-between border-t border-border pt-2 text-sm">
+                      <button type="button" className="min-h-11 font-semibold hover:underline" onClick={() => setActiveTab('stats')}>
+                        Full progress and stats →
+                      </button>
+                      <small className="text-muted-foreground">Hoop Journal</small>
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </div>

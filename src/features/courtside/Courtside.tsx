@@ -10,7 +10,7 @@ import { Frame } from "./Frame";
 import { TeamAccess } from "./TeamAccess";
 import { TeamStart } from "./TeamStart";
 import { explain, forgetTeamLink, parseTeamLink, readTeamLink, rememberTeamLink, type TeamLink } from "./teamLinks";
-import { linkish, muted, type, wrap } from "./ui";
+import { bad, good, linkish, muted, strip, type, wrap } from "./ui";
 import {
   importTeams,
   read,
@@ -37,7 +37,7 @@ export default function Courtside({ sample = false }: { sample?: boolean }) {
   if (!sample && !loading && !user) return <Navigate replace to="/?signin=1" />;
   if (!sample && !loading && user && !preference && !link) return <Navigate replace to="/" />;
   return (
-    <div className="flex h-[100dvh] flex-col bg-black text-white pt-[env(safe-area-inset-top)]">
+    <div className="flex h-[100dvh] flex-col bg-background text-foreground pt-[env(safe-area-inset-top)]">
       {!full && !sample && user && <ModeSwitch court />}
       {sample ? (
         <>
@@ -58,7 +58,7 @@ export default function Courtside({ sample = false }: { sample?: boolean }) {
   );
 }
 const btn =
-  "border border-zinc-700 px-3 py-2 rounded-md text-sm bg-zinc-900 text-white hover:border-orange-300";
+  "border border-input px-3 py-2 rounded-md text-sm bg-card text-foreground hover:border-primary";
 const emptyOwner: Owner = { version: 0, book: { teams: [], games: [] } };
 type WorkspaceProps = { uid: string; email?: string; link: TeamLink | null; preference: ModePreference | null };
 type Notice = { ok: boolean; text: string };
@@ -202,17 +202,17 @@ function Workspace({ uid, email, link, preference }: WorkspaceProps) {
   return (
     <div className={type + " flex min-h-0 flex-1 flex-col"}>
       {!full && (
-        <div className={wrap + " flex flex-wrap items-center gap-x-4 text-sm text-[#aaa]"}>
+        <div className={strip}>
           {options.length > 1 || (options.length === 1 && choice === "home") ? (
             <select
               aria-label="Team view"
-              className="min-h-11 max-w-full bg-transparent py-2 font-medium text-[#ddd]"
+              className="min-h-11 max-w-full bg-transparent py-2 font-medium text-foreground"
               value={choice}
               onChange={(e) => show(e.target.value)}
             >
               {choice === "home" && <option value="home">Add or join a team</option>}
               {options.map((o) => (
-                <option key={o.value} value={o.value} className="bg-[#151515] text-white">
+                <option key={o.value} value={o.value} className="bg-card text-foreground">
                   {o.label}
                 </option>
               ))}
@@ -241,7 +241,7 @@ function Workspace({ uid, email, link, preference }: WorkspaceProps) {
       {notice && !full && (
         <p
           role={notice.ok ? "status" : "alert"}
-          className={wrap + " flex items-start gap-3 py-2 text-sm " + (notice.ok ? "text-[#60dfa7]" : "text-[#ff9393]")}
+          className={wrap + " flex items-start gap-3 py-2 text-sm " + (notice.ok ? good : bad)}
         >
           <span className="mr-auto">{notice.text}</span>
           <button type="button" className="underline underline-offset-4" onClick={() => setNotice(undefined)}>
@@ -250,7 +250,7 @@ function Workspace({ uid, email, link, preference }: WorkspaceProps) {
         </p>
       )}
       {error && (
-        <p role="alert" className={wrap + " py-2 text-orange-200"}>
+        <p role="alert" className={wrap + " py-2 text-destructive"}>
           {error}{" "}
           <button type="button" className="underline underline-offset-4" onClick={update}>
             Retry
@@ -299,7 +299,7 @@ function Family({ feed, changed }: { feed: Feed; changed: () => void }) {
   return (
     <>
       {feed.athlete && profiles.length > 0 && (
-        <label className={wrap + " py-1 text-sm text-[#aaa]"}>
+        <label className={wrap + " py-1 text-sm text-muted-foreground"}>
           Show verified stats in My Game{" "}
           <select
             value={feed.profile || ""}
@@ -462,7 +462,7 @@ function Coach({ uid, initial, fresh, data, changed, full, immersive, access, cl
   }
   return (
     <>
-      <div className={wrap + " flex items-center justify-between gap-2 text-xs text-[#aaa] " + (full ? "" : "pb-1")}>
+      <div className={wrap + " flex items-center justify-between gap-2 text-xs text-muted-foreground " + (full ? "" : "pb-1")}>
         <span role="status">{status}</span>
         {conflict.current && (
           <button
@@ -484,9 +484,9 @@ function Coach({ uid, initial, fresh, data, changed, full, immersive, access, cl
         )}
       </div>
       {access && !full && (
-        <div className="max-h-[62dvh] overflow-auto border-y border-[#303030]">
+        <div className="max-h-[62dvh] overflow-auto border-y border-border">
           <TeamAccess teams={book.teams} data={data} synced={status === "Synced" && !working} run={run}>
-            <label className="mt-2 block border-t border-[#303030] py-5 text-sm text-[#aaa]">
+            <label className="mt-2 block border-t border-border py-5 text-sm text-muted-foreground">
               Import original Courtside JSON backup · new teams only
               <input
                 type="file"

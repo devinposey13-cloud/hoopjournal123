@@ -5,7 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useAdmin } from '@/hooks/useAdmin';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Navigation, Tab } from '@/components/Navigation';
-import { BottomNavigation } from '@/components/BottomNavigation';
+import { wrap } from '@/features/courtside/ui';
 import { useCloudData } from '@/hooks/useCloudData';
 import { useDismissedNotifications } from '@/hooks/useDismissedNotifications';
 import { Bell, Mail, Megaphone, Check, CheckCheck, Inbox, Trash2 } from 'lucide-react';
@@ -120,9 +120,8 @@ export default function Notifications() {
   const unreadCount = visibleMessages.filter((m) => !m.is_read).length;
 
   return (
-    <div className={cn('min-h-screen bg-background', isMobile ? 'pb-20' : '')}>
-      {!isMobile && (
-        <Navigation
+    <div className="min-h-screen bg-background">
+      <Navigation
           activeTab="dashboard"
           onTabChange={handleTabChange}
           seasons={seasons}
@@ -132,7 +131,6 @@ export default function Notifications() {
           onDeleteSeason={deleteSeason}
           isAdmin={isAdmin}
         />
-      )}
 
       <div className="container mx-auto px-4 py-6 max-w-2xl">
         {/* Header */}
@@ -290,19 +288,6 @@ export default function Notifications() {
           </div>
         )}
       </div>
-
-      {isMobile && (
-        <BottomNavigation
-          activeTab="dashboard"
-          onTabChange={handleTabChange}
-          seasons={seasons}
-          activeSeason={activeSeason}
-          onSeasonChange={switchSeason}
-          onCreateSeason={async (name) => { await createSeason(name); }}
-          onDeleteSeason={deleteSeason}
-          isAdmin={isAdmin}
-        />
-      )}
     </div>
   );
 }

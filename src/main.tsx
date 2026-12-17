@@ -6,7 +6,24 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import "./index.css";
 
-const App = lazy(() => import("./App"));
+// If the app's code fails to download (a stale tab or a dropped connection),
+// reload once instead of leaving an error screen; the flag stops a reload loop.
+const App = lazy(() =>
+  import("./App").then(
+    (module) => {
+      sessionStorage.removeItem("hj:app-reload");
+      return module;
+    },
+    (error) => {
+      if (!sessionStorage.getItem("hj:app-reload")) {
+        sessionStorage.setItem("hj:app-reload", "1");
+        window.location.reload();
+        return new Promise<never>(() => {});
+      }
+      throw error;
+    },
+  ),
+);
 const SampleGame = lazy(() => import("./features/sample-game/SampleGame"));
 
 // Fast OAuth bridge redirect — fires before React boots so the system browser

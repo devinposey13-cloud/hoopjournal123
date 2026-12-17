@@ -83,14 +83,14 @@ export function TeamAccess({ teams, data, synced, run, children }: Props) {
         People you approve or invite can view this team’s finished games. They can’t score, edit or see private notes.
         {!synced && " Wait for “Synced” before changing access."}
       </p>
-      {error && <p role="alert" className="mt-3 text-sm text-[#ff9393]">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
       <div className="mt-4 grid gap-x-[7%] md:grid-cols-2">
         <section className={section} aria-labelledby="access-requests">
           <h3 id="access-requests" className={heading}>Requests to join{pending.length ? ` · ${pending.length}` : ""}</h3>
           {pending.length === 0 && <p className={muted + " mt-2"}>No requests waiting.</p>}
           <ul className="mt-2">
             {pending.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center gap-2 border-t border-[#292929] py-2 first:border-t-0">
+              <li key={r.id} className="flex flex-wrap items-center gap-2 border-t border-border py-2 first:border-t-0">
                 <span className="mr-auto min-w-0 break-all">{r.email}</span>
                 <button type="button" className={button} disabled={off} aria-label={`Approve ${r.email}`} onClick={() => void act("decide", { id: r.id, approve: true })}>
                   Approve
@@ -157,7 +157,7 @@ export function TeamAccess({ teams, data, synced, run, children }: Props) {
             <button className={button} disabled={off}>Create invitation link</button>
           </form>
           {link && (
-            <div className="mt-3 border-l-4 border-[#ff985c] bg-[#141414] p-3" role="status">
+            <div className="mt-3 border-l-4 border-primary bg-card p-3" role="status">
               <p className="text-sm">
                 Invitation for <b>{link.email}</b>, valid until {day(link.expires)}. Copy it now: it won’t be shown again.
               </p>
@@ -176,7 +176,7 @@ export function TeamAccess({ teams, data, synced, run, children }: Props) {
           )}
           <ul className="mt-3" aria-label="Open invitations">
             {invites.map((i) => (
-              <li key={i.id} className="flex flex-wrap items-center gap-x-3 border-t border-[#292929] py-2">
+              <li key={i.id} className="flex flex-wrap items-center gap-x-3 border-t border-border py-2">
                 <span className="mr-auto min-w-0 break-all">{i.email}</span>
                 <span className={muted}>{who(i.athlete)} · until {day(i.expires)}</span>
                 <button type="button" className={linkish} disabled={off} aria-label={`Turn off invitation for ${i.email}`} onClick={() => { if (link?.email === i.email) setLink(undefined); void act("uninvite", { id: i.id }); }}>
@@ -191,7 +191,7 @@ export function TeamAccess({ teams, data, synced, run, children }: Props) {
           {grants.length === 0 && <p className={muted + " mt-2"}>Nobody yet.</p>}
           <ul className="mt-2">
             {grants.map((g) => (
-              <li key={g.id} className="flex flex-wrap items-center gap-x-3 border-t border-[#292929] py-2 first:border-t-0">
+              <li key={g.id} className="flex flex-wrap items-center gap-x-3 border-t border-border py-2 first:border-t-0">
                 <span className="mr-auto min-w-0 break-all">{g.email}</span>
                 <span className={muted}>{who(g.athlete)} · View only</span>
                 <button type="button" className={linkish} disabled={off} aria-label={`Remove ${g.email}`} onClick={() => void act("revoke", { id: g.id })}>

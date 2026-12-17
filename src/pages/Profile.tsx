@@ -5,8 +5,7 @@ import { useCloudData } from '@/hooks/useCloudData';
 import { useAdmin } from '@/hooks/useAdmin';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Navigation, Tab } from '@/components/Navigation';
-import { MobileJournalHeader } from '@/components/HoopJournalBrand';
-import { BottomNavigation } from '@/components/BottomNavigation';
+import { wrap } from '@/features/courtside/ui';
 import { DashboardSkeleton } from '@/components/skeletons/DashboardSkeleton';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -77,7 +76,8 @@ export default function Profile() {
     } else if (tab === 'stats') {
       navigate('/progress/overview');
     } else {
-      navigate('/');
+      // Coach, Settings and the other tabs live on the dashboard page
+      navigate('/', { state: { tab } });
     }
   };
 
@@ -221,11 +221,9 @@ export default function Profile() {
   };
 
   return (
-    <div className={cn("min-h-screen bg-background", isMobile ? "pb-20" : "")}>
+    <div className="min-h-screen bg-background">
       {/* Desktop Navigation */}
-      {isMobile && <MobileJournalHeader />}
-      {!isMobile && (
-        <Navigation
+      <Navigation
           activeTab="settings"
           onTabChange={handleTabChange}
           seasons={seasons}
@@ -235,10 +233,9 @@ export default function Profile() {
           onDeleteSeason={deleteSeason}
           isAdmin={isAdmin}
         />
-      )}
 
       {/* Main Content */}
-      <div className="container mx-auto px-4 py-6">
+      <div className={wrap + " py-6"}>
         <div className="max-w-2xl mx-auto space-y-6">
           {/* Header */}
           <div className="flex items-center gap-4 mb-6">
@@ -547,18 +544,6 @@ export default function Profile() {
       </div>
 
       {/* Mobile Bottom Navigation */}
-      {isMobile && (
-        <BottomNavigation
-          activeTab="settings"
-          onTabChange={handleTabChange}
-          seasons={seasons}
-          activeSeason={activeSeason}
-          onSeasonChange={handleSeasonChange}
-          onCreateSeason={handleCreateSeason}
-          onDeleteSeason={deleteSeason}
-          isAdmin={isAdmin}
-        />
-      )}
     </div>
   );
 }

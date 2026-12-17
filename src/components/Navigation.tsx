@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { LayoutDashboard, ClipboardPlus, TrendingUp, MessageCircle, MoreHorizontal, Gamepad2, Settings, Shield, CalendarRange, UserCircle, LogOut, UserPlus, HelpCircle, MessageSquare, Bell, Zap } from 'lucide-react';
+import { Gamepad2, Settings, Shield, CalendarRange, UserCircle, LogOut, UserPlus, HelpCircle, Zap } from 'lucide-react';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { ModeSwitch } from '@/features/courtside/Modes';
+import { linkish, strip, tab, tabs, type, wrap } from '@/features/courtside/ui';
+import { MoreMenu } from './MoreMenu';
 import { HoopJournalBrand } from '@/components/HoopJournalBrand';
 import { SeasonSelector } from './SeasonSelector';
 import { ProfileSelector } from './profile/ProfileSelector';
@@ -37,19 +41,12 @@ interface NavigationProps {
   onProfileCreated?: (profileId: string) => void;
 }
 
-// Primary tabs shown in the main nav bar - only core features
-const primaryTabs = [
-  { id: 'dashboard' as Tab, label: 'Dashboard', icon: LayoutDashboard, route: '/' },
-  { id: 'log' as Tab, label: 'Log', icon: ClipboardPlus, route: '/log/history', actualTab: 'games' as Tab },
-  { id: 'progress' as Tab, label: 'Progress', icon: TrendingUp, route: '/progress/overview', actualTab: 'stats' as Tab },
-  { id: 'coach' as Tab, label: 'Coach', icon: MessageCircle },
-];
-
-// Secondary tabs shown in the "More" dropdown
-const moreTabs = [
-  { id: 'profile' as Tab, label: 'Profile', icon: UserCircle, route: '/profile' },
-  { id: 'minigames' as Tab, label: 'Play', icon: Gamepad2 },
-  { id: 'settings' as Tab, label: 'Settings', icon: Settings },
+// The menu row, in the same order on every screen size. Log and Progress have their own addresses.
+const primaryTabs: { id: Tab; label: string; route?: string }[] = [
+  { id: 'dashboard', label: 'Dashboard', route: '/' },
+  { id: 'log', label: 'Log', route: '/log/history' },
+  { id: 'progress', label: 'Progress', route: '/progress/overview' },
+  { id: 'coach', label: 'Coach' },
 ];
 
 // Helper to check if a tab is in the "More" menu
@@ -90,6 +87,7 @@ export function Navigation({
   const { signOut } = useAuth();
   const { activeProfile, hasMultipleProfiles } = useActiveProfile();
   const broadcastCount = useBroadcastCount();
+  const isMobile = useIsMobile();
 
   // Derive display values from active profile
   const displayName = activeProfile?.display_name || activeProfile?.name || 'Player';
@@ -122,14 +120,18 @@ export function Navigation({
   const handleTabClick = (tab: typeof primaryTabs[0]) => {
     // Always update the active tab state first
     onTabChange(getActualTab(tab.id));
+    // Scroll to top on every tab switch (iOS WKWebView compatible)
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
     // Then navigate if there's a route
     if (tab.route) {
       navigate(tab.route);
     }
   };
 
-  const handleMoreItemClick = (item: typeof moreTabs[0]) => {
-    if ('route' in item && item.route) {
+  const handleMoreItemClick = (item: { id: Tab; route?: string; label?: string; icon?: unknown }) => {
+    if (item.route) {
       navigate(item.route);
     } else {
       onTabChange(item.id);
@@ -137,52 +139,23 @@ export function Navigation({
     setMoreMenuOpen(false);
   };
 
-  // Build more tabs list (add admin if user is admin)
-  const moreTabsList = isAdmin 
-    ? [...moreTabs, { id: 'admin' as Tab, label: 'Admin', icon: Shield }]
-    : moreTabs;
-
-  return (
-    <nav className="sticky top-0 z-50 courtside-nav backdrop-blur-lg border-b border-border">
-      <div className="container mx-auto px-4">
-        <div className="flex items-center h-16">
-          <div className="w-48"><HoopJournalBrand /></div>
-
-          {/* Navigation Tabs - centered */}
-          <div className="flex-1 flex justify-center">
-          <div className="flex items-center gap-1 bg-secondary/50 p-1 rounded-lg">
-            {primaryTabs.map((tab) => {
-              const isActive = displayActiveTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => handleTabClick(tab)}
-                  className={cn(
-                    'flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all',
-                    isActive
-                      ? 'gradient-primary text-primary-foreground shadow-sm'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
-                  )}
-                >
-                  <tab.icon className="w-4 h-4" />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-
-            {/* More Dropdown */}
+  const more = isMobile ? (
+    <button
+      type="button"
+      className={cn(tab, 'relative')}
+      aria-current={isMoreTab(activeTab) ? 'page' : undefined}
+      onClick={() => setMoreMenuOpen(true)}
+    >
+      More
+      {(broadcastCount > 0 || (isAdmin && adminNotificationCount > 0)) && (
+        <span className="absolute right-0 top-2 h-2 w-2 rounded-full bg-destructive" aria-hidden />
+      )}
+    </button>
+  ) : (
             <DropdownMenu open={moreMenuOpen} onOpenChange={setMoreMenuOpen}>
               <DropdownMenuTrigger asChild>
-                <button
-                  className={cn(
-                    'flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all',
-                    isMoreTab(activeTab)
-                      ? 'gradient-primary text-primary-foreground shadow-sm'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
-                  )}
-                >
-                  <MoreHorizontal className="w-4 h-4" />
-                  <span>More</span>
+                <button type="button" className={tab} aria-current={isMoreTab(activeTab) ? 'page' : undefined}>
+                  More
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent 
@@ -325,27 +298,78 @@ export function Navigation({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
+  );
+  const brand = (
+    <span className="py-1.5">
+      <HoopJournalBrand />
+    </span>
+  );
 
-          </div>
-
-          {/* Right side - Bell + spacer */}
-          <div className="w-48 flex items-center justify-end">
-            <button
-              onClick={() => navigate('/notifications')}
-              className="relative p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
-              title="Notifications"
-            >
-              <Bell className="w-5 h-5" />
-              {broadcastCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 flex items-center justify-center min-w-[18px] h-[18px] rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold px-1">
-                  {broadcastCount > 99 ? '99+' : broadcastCount}
-                </span>
-              )}
+  return (
+    <>
+      <header className={type + ' bg-background pt-[env(safe-area-inset-top)]'}>
+        <ModeSwitch />
+        {/* Who and which season, then the account actions: the same row Courtside uses for teams. */}
+        <div className={strip}>
+          {hasMultipleProfiles ? (
+            <ProfileSelector onAddProfile={handleAddProfile} compact />
+          ) : null}
+          <span className="min-w-0 truncate py-2">
+            {[displayName, activeSeason?.name].filter(Boolean).join(' · ')}
+          </span>
+          <span className="ml-auto flex flex-wrap items-center gap-x-4">
+            <button type="button" className={linkish} onClick={() => navigate('/notifications')}>
+              Notifications{broadcastCount > 0 ? ` · ${broadcastCount > 99 ? '99+' : broadcastCount}` : ''}
             </button>
+            <button type="button" className={linkish} onClick={() => void handleSignOut()}>
+              Sign out
+            </button>
+          </span>
+        </div>
+        <div className={wrap + ' min-[681px]:hidden pt-2'}>{brand}</div>
+      </header>
+      {/* The menu row stays reachable while the page scrolls. */}
+      <div className={type + ' sticky top-0 z-40 bg-background'}>
+        <div className={wrap}>
+          <div className="flex items-center justify-between gap-2.5 border-b border-border">
+            <span className="max-[680px]:hidden">{brand}</span>
+            <nav aria-label="My Game" className={tabs}>
+              {primaryTabs.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={tab}
+                  aria-current={!isMoreTab(activeTab) && displayActiveTab === item.id ? 'page' : undefined}
+                  onClick={() => handleTabClick(item)}
+                >
+                  {item.label}
+                </button>
+              ))}
+              {more}
+            </nav>
           </div>
         </div>
       </div>
+
+      {isMobile && (
+        <MoreMenu
+          open={moreMenuOpen}
+          onOpenChange={setMoreMenuOpen}
+          onSelect={(next) => {
+            onTabChange(next);
+            setMoreMenuOpen(false);
+          }}
+          activeTab={activeTab}
+          isAdmin={isAdmin}
+          adminNotificationCount={adminNotificationCount}
+          seasons={seasons}
+          activeSeason={activeSeason}
+          onSeasonChange={onSeasonChange}
+          onCreateSeason={onCreateSeason}
+          onDeleteSeason={onDeleteSeason}
+          onProfileCreated={onProfileCreated}
+        />
+      )}
 
       {/* Add Profile Dialog */}
       <AddProfileDialog
@@ -353,6 +377,6 @@ export function Navigation({
         onOpenChange={setShowAddProfileDialog}
         onProfileCreated={handleProfileCreated}
       />
-    </nav>
+    </>
   );
 }

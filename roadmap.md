@@ -25,3 +25,15 @@
 - [x] Courtside dashboard matched to the standalone Courtside project, with view-only labels and real empty states.
 - [x] Checked with made-up accounts at desktop and phone size: create with and without roster, join pending / approve / decline, valid, wrong-account, reused, turned-off and expired invitations, two teams, viewer isolation.
 - [ ] Not accepted, merged or published: waiting on the owner's review.
+
+## One layout and one palette for My Game and Courtside (this draft only)
+
+- [x] Inventory every My Game control and access path before editing; parity checked afterwards at desktop, tablet and phone size.
+- [x] Shared shell: same mode switcher, context row, menu row and spacing in both modes; My Game menu at the top like Courtside, on every My Game page.
+- [x] My Game dashboard in the Courtside hierarchy: player/season hero with the existing log/live action, stat strip, first-class quick links, up next, recent activity.
+- [x] Hoop Journal palette (existing theme tokens, light and dark) across both modes, including the Courtside scorebook; team colours only on crest, stripe, faces and score markers; live scoreboard always uses the dark set.
+- [x] Reported preview startup error: not reproducible on a fresh load; the app now reloads once by itself if its code fails to download.
+- [x] Side-by-side fixture walkthroughs at desktop, tablet and phone size with outside services blocked.
+- [ ] Owner to confirm in the editor preview (it cannot be opened from the build environment).
+- [ ] Phone menu position (top like Courtside, or bottom as before): built at the top; waiting on the owner's choice.
+- [ ] Not accepted, merged or published: waiting on the owner's review.
