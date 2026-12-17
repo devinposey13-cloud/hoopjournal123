@@ -1625,7 +1625,7 @@ function render() {
         customize(t) + '<button onclick="exportData()">Back up data</button>';
     h += `<section><h2>Create team / season</h2><input id="tn" placeholder="Team name"><input id="season" placeholder="2026–27"><button onclick="addTeam()" class="primary">Create</button></section>`;
     if (t)
-      h += `<section><h2>Roster</h2><input id="num" placeholder="Jersey #" size="5"><input id="pn" placeholder="Player name"><button onclick="addPlayer()">Add player</button>${preview ? "" : '<button onclick="importRoster()">Import roster from photo</button>'}<button class="primary" onclick="go('Schedule')">Schedule →</button>${t.players.map((p) => `${rosterRow(p)}`).join("")}</section>`;
+      h += `<section><h2>Roster</h2><input id="num" placeholder="Jersey #" size="5"><input id="pn" placeholder="Player name"><button onclick="addPlayer()">Add player</button>${preview ? "" : '<button onclick="importRoster()">Import roster from photo</button>'}${t.players.map((p) => `${rosterRow(p)}`).join("")}</section>`;
   } else if (!t) h += "<section>Create a team first.</section>";
   else if (tab === "Schedule") {
     h += `<section><h2>New game</h2><input id="opp" placeholder="Opponent"><input id="date" type="date" value="${new Date().toLocaleDateString("sv-SE")}"><button onclick="newGame()">Start game</button></section>${upcomingList(t)}<section><h2>Game history</h2>${gs.map((g) => `<p>${esc(g.date)} · vs ${esc(g.opp)} · ${stats(g.events)[0]}–${g.op} · ${g.done ? "Final" : "In progress"} <button onclick="openGame('${g.id}')">Open</button></p>`).join("")}</section>`;
