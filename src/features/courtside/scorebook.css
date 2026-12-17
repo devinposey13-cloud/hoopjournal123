@@ -1267,3 +1267,38 @@ body:has(.arena) .top {
 .beyond button {
   margin: 6px 8px 6px 0;
 }
+
+/* Halftime Brief: large, short lines a coach can read at a glance. */
+.arena .brief {
+  z-index: 2;
+  font-size: clamp(15px, 2.6vmin, 22px);
+  line-height: 1.35;
+}
+.arena .brief h2 {
+  font-size: clamp(22px, 5vmin, 40px);
+  margin: 0.3em 0;
+}
+.arena .brief ol {
+  margin: 0.4em 0;
+  padding-left: 1.3em;
+}
+.arena .brief li {
+  margin-bottom: 0.5em;
+}
+.arena .brief li small,
+.arena .brief > small {
+  display: block;
+}
+.arena .brief .next {
+  border-left: 4px solid;
+  padding-left: 0.7em;
+}
+.arena .brief > button.primary {
+  min-height: 44px;
+  font-weight: 700;
+}
+.arena footer .briefButton.ready {
+  font-weight: 700;
+  outline: 2px solid;
+  outline-offset: -2px;
+}

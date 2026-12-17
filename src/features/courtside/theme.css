@@ -177,3 +177,23 @@ img.face {
   background: var(--hj-card);
   border-color: var(--hj-border);
 }
+
+.arena .brief .next,
+.arena footer .briefButton.ready {
+  border-color: var(--hjd-primary);
+  outline-color: var(--hjd-primary);
+  color: var(--hjd-foreground);
+}
+.arena .brief small {
+  color: var(--hjd-muted-foreground);
+  white-space: normal;
+  overflow: visible;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 400;
+}
+.arena .brief > button.primary {
+  background: var(--hjd-primary);
+  border-color: var(--hjd-primary);
+  color: var(--hjd-primary-foreground);
+}

@@ -782,8 +782,8 @@ function live(g) {
  <article id="surface"><small>${away ? "OPPONENT" : "YOUR TEAM"} · #${esc(who.num)} ${esc(who.name)} · ↓ Swipe to switch</small>${court(es, !g.done)}
  <div class="finish">${pending ? `<button onclick="shot(true)">✓ Made ${val(pending.x, pending.y)}</button><button onclick="shot(false)">× Miss</button><button onclick="pending=null;render()">Cancel</button>` : "Tap court to log a shot"}</div></article>
  <aside class="keys"><small>QUICK STATS</small>${["FT+", "FT-", "OREB", "DREB", "AST", "TO", "STL", "BLK", "PF"].map((k) => `<button ${off} onclick="record('${k}')">${k}</button>`).join("")}<button ${off} onclick="undo()">↶ Undo</button></aside></div>
- <footer><span>${describe(g, g.events.at(-1))}</span><button onclick="showPanel('timeouts')">Timeouts</button><button onclick="flip(!away)">⇅ Switch side</button></footer>
- ${panel ? `<div class="sheet"><button style="float:right" onclick="showPanel('')">Close ×</button>${content}</div>` : ""}</div>`;
+ <footer><span>${describe(g, g.events.at(-1))}</span><button class="briefButton${briefReady(g) ? " ready" : ""}" onclick="openBrief()">${briefReady(g) ? "Halftime Brief ready" : "Halftime Brief"}</button><button onclick="showPanel('timeouts')">Timeouts</button><button onclick="flip(!away)">⇅ Switch side</button></footer>
+ ${panel ? `<div class="sheet"><button style="float:right" onclick="showPanel('')">Close ×</button>${content}</div>` : ""}${briefOpen ? briefSheet(g) : ""}</div>`;
 }
 function showPanel(v) {
   panel = v;
@@ -1159,7 +1159,174 @@ function nextPeriod() {
   if (g.done) return;
   g.period++;
   save();
-  showPanel(g.period === 3 ? "half" : "");
+  // Halftime never opens anything by itself: the scorer stays up and the
+  // Halftime Brief button shows a ready cue instead.
+  showPanel("");
+}
+// ---- Halftime Brief: a 20-second read for a coach watching the game. ----
+// Worked out on this device from the saved plays of the first half only, so it
+// works offline, follows corrections, and never adds an event. A stat that was
+// not recorded is reported as not recorded, never as zero.
+let briefOpen = false;
+const briefSeen = new Set();
+const halfEnd = (g) => (g.format === "halves" ? 1 : 2);
+const halfName = (g) => (g.format === "halves" ? "1st half" : "Q1–Q2");
+const briefReady = (g) => !g.done && g.period === halfEnd(g) + 1 && !briefSeen.has(g.id);
+function openBrief() {
+  const g = game();
+  if (reader || !g) return;
+  // A look before halftime does not use up the halftime cue.
+  if (g.period > halfEnd(g)) briefSeen.add(g.id);
+  briefOpen = true;
+  render();
+  document.querySelector(".brief button")?.focus();
+}
+// One tap back. Nothing about the scorer is reset: the selected player, a shot
+// being placed, the side and the undo history are exactly as they were.
+function closeBrief() {
+  briefOpen = false;
+  render();
+}
+function briefData(g) {
+  const end = halfEnd(g);
+  const all = g.events.filter((e) => e.q <= end && e.k !== "TIMEOUT");
+  const own = all.filter((e) => e.k !== "opp");
+  const opp = all.filter((e) => e.k === "opp");
+  const detail = opp.filter((e) => e.detail).map((e) => e.detail);
+  const s = stats(own),
+    o = stats(detail);
+  const made = (x) => Number(x.split("/")[0]),
+    tried = (x) => Number(x.split("/")[1]);
+  const them = opp.reduce((a, e) => a + (e.d || 0), 0);
+  const found = [];
+  const add = (score, text, basis, next) => score >= 1.5 && found.push({ score, text, basis, next });
+
+  // Turnovers: a differential only when the opponent's were recorded too.
+  const to = s[9],
+    theirs = o[9];
+  if (theirs > 0 && Math.abs(to - theirs) >= 2) {
+    const more = to > theirs;
+    add(
+      Math.abs(to - theirs),
+      `Turnovers: ${to} to their ${theirs} (${Math.abs(to - theirs)} ${more ? "more" : "fewer"}).`,
+      "Both teams’ turnovers were recorded.",
+      more
+        ? "If the turnovers are coming early in possessions, get into a set before the first pass; if they come late, get a shot up sooner. Watch the first three trips of the second half."
+        : "If they keep giving it away, keep the same defensive look and run off it. Watch whether they change who brings the ball up.",
+    );
+  } else if (!theirs && to >= 5) {
+    add(
+      (to - 4) * 0.9 + Math.max(0, to - s[6]) * 0.3,
+      `Turnovers: ${to}, against ${s[6]} assist${s[6] === 1 ? "" : "s"}.`,
+      "Our plays only; opponent turnovers were not recorded.",
+      "If the turnovers are coming early in possessions, get into a set before the first pass; if they come late, get a shot up sooner. Watch the first three trips of the second half.",
+    );
+  }
+  // Offensive boards: only when rebounds were recorded at all.
+  const misses = tried(s[1]) - made(s[1]);
+  if (s[4] + s[5] > 0 && misses >= 6) {
+    const rate = s[4] / misses,
+      share = Math.round(rate * 100) + "%";
+    if (rate >= 0.4)
+      add((s[4] - 0.28 * misses) * 1.1, `Offensive boards: ${s[4]} on ${misses} missed shots (${share}).`, `${misses} missed field goals recorded.`,
+        "If they don’t send more players to the glass, keep crashing the same way. Watch their first defensive rebounds for a change.");
+    else if (rate <= 0.15)
+      add((0.28 * misses - s[4]) * 1.1, `Offensive boards: ${s[4]} on ${misses} missed shots (${share}).`, `${misses} missed field goals recorded.`,
+        "If you can spare a second player on the glass without giving up transition, send one. Watch whether your misses stay one-and-done.");
+  }
+  // Paint against threes: only from shots whose spot on the floor was recorded.
+  const shots = own.filter((e) => e.k === "shot"),
+    placed = shots.filter((e) => typeof e.x === "number" && typeof e.y === "number"),
+    paint = placed.filter((e) => [3, 4].includes(zone(e))),
+    deep = placed.filter((e) => e.v === 3);
+  if (paint.length >= 4 && deep.length >= 4) {
+    const a = stats(paint),
+      b = stats(deep),
+      gap = a[0] / paint.length - b[0] / deep.length;
+    add(
+      Math.abs(gap) * Math.min(paint.length, deep.length) * 0.5,
+      `Paint ${a[1]} (${a[0]} pts) · threes ${b[1]} (${b[0]} pts).`,
+      `Shot location recorded on ${placed.length} of ${shots.length} shots.`,
+      gap > 0
+        ? "If the lane stays open, get a paint touch before any three. Watch whether they start packing it in."
+        : "If the threes are open catch-and-shoots, keep taking them; if the paint is crowded, move the ball before driving. Watch how they close out.",
+    );
+  }
+  // Fouls: only when fouls were recorded. No recorded fouls is not the same as none.
+  if (s[10] > 0) {
+    const hot = g.players.map((p) => [p, stats(own.filter((e) => e.p === p.id))[10]]).filter((x) => x[1] >= 3);
+    if (hot.length)
+      add(
+        hot.reduce((a, x) => a + (x[1] >= 4 ? 5 : 3), 0),
+        `Foul trouble: ${hot.map(([p, f]) => "#" + esc(p.num) + " (" + f + ")").join(", ")}.`,
+        `${s[10]} team fouls recorded.`,
+        "If one of them has to guard their best scorer, plan the switch now and decide who sits first. Watch for the next whistle on them.",
+      );
+  }
+  // Free throws.
+  const ft = tried(s[3]);
+  if (ft >= 6) {
+    const hit = made(s[3]);
+    add(
+      Math.abs(hit - 0.68 * ft),
+      `Free throws: ${s[3]} (${pct(s[3])}).`,
+      `${ft} attempts recorded.`,
+      hit < 0.68 * ft
+        ? "If the misses look like tired legs, a short rest before the next trip to the line may help. Watch who is getting fouled."
+        : "If you keep getting to the line like this, keep attacking contact. Watch whether they start backing off.",
+    );
+  }
+  // Swing between the two quarters of the half, from the recorded score.
+  if (end === 2) {
+    const line = (q) => [stats(own.filter((e) => e.q === q))[0], opp.filter((e) => e.q === q).reduce((a, e) => a + (e.d || 0), 0)];
+    const [a1, b1] = line(1),
+      [a2, b2] = line(2),
+      swing = a2 - b2 - (a1 - b1);
+    // Both quarters need a recorded score, or the swing is only a gap in the record.
+    if (a1 + b1 > 0 && a2 + b2 > 0 && Math.abs(swing) >= 6)
+      add(
+        Math.abs(swing) * 0.45,
+        `Q1 was ${a1}–${b1}; Q2 went ${a2}–${b2}.`,
+        "From the recorded score by quarter.",
+        swing < 0
+          ? "If the same group was on the floor for that stretch, consider a different look to start the half. Watch the first two minutes."
+          : "If that run came with one group, start the half with it. Watch whether they change a matchup.",
+      );
+  }
+  found.sort((a, b) => b.score - a.score);
+  const sparse = own.length < 8;
+  return {
+    us: s[0],
+    them,
+    state:
+      g.period <= end && !g.done
+        ? `${halfName(g)} in progress · not halftime yet`
+        : g.period === end + 1 && !g.done
+          ? "Halftime"
+          : `First half only · game is now ${g.done ? "final" : periodTag(g.period)}`,
+    patterns: sparse ? [] : found.slice(0, 2),
+    sparse,
+    next: !sparse && found[0] ? found[0].next : "Nothing recorded so far points one way. Watch the first few possessions, and keep recording turnovers, rebounds and shot spots for a fuller read.",
+    coverage:
+      `${own.length} recorded play${own.length === 1 ? "" : "s"} for ${esc(team().name)}. ${esc(g.opp)}: ` +
+      (detail.length ? `${detail.length} play${detail.length === 1 ? "" : "s"} with detail${opp.some((e) => !e.detail) ? ", plus score-only entries" : ""}.` : "score only, no play detail recorded."),
+  };
+}
+function briefSheet(g) {
+  const b = briefData(g);
+  return `<div class="sheet brief" role="dialog" aria-label="Halftime Brief">
+ <button class="primary" onclick="closeBrief()">← Back to game</button>
+ <small>HALFTIME BRIEF · ${b.state}</small>
+ <h2>${esc(team().name)} ${b.us} – ${b.them} ${esc(g.opp)}</h2>
+ ${
+   b.patterns.length
+     ? `<ol>${b.patterns.map((p) => `<li><b>${p.text}</b><small>${p.basis}</small></li>`).join("")}</ol>${b.patterns.length < 2 ? "<p><small>No second pattern stands out in what was recorded.</small></p>" : ""}`
+     : `<p>${b.sparse ? "Too few plays recorded this half to call a pattern." : "No clear pattern in what was recorded this half."}</p>`
+ }
+ <p class="next"><b>Next:</b> ${b.next}</p>
+ <p><small>${b.coverage} Worked out on this device from saved plays. Anything not recorded is left out, not counted as zero.</small></p>
+ <button class="primary" onclick="closeBrief()">Back to game</button>${g.format !== "halves" && g.period >= 3 ? `<button onclick="briefOpen=false;showPanel('half')">Full halftime report</button>` : ""}
+</div>`;
 }
 function half(g) {
   let all = g.events.filter((e) => e.q <= 2),
