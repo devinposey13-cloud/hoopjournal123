@@ -35,6 +35,9 @@ import ClaimCard from "./pages/ClaimCard";
 import DeleteAccount from "./pages/DeleteAccount";
 import { AppleAuthDebugOverlay } from "./components/settings/AppleAuthDebugOverlay";
 
+import { ModeHome } from "./features/courtside/Modes";
+const Courtside = lazy(() => import("./features/courtside/Courtside"));
+
 const queryClient = new QueryClient();
 const TeamMode = lazy(() => import("./features/team-mode/TeamMode"));
 
@@ -96,7 +99,9 @@ const App = () => (
             <Routes>
               <Route path="/auth/callback" element={<OAuthCallback />} />
 
-              <Route path="/" element={<Index />} />
+              <Route path="/" element={<ModeHome><Index /></ModeHome>} />
+              <Route path="/mode/courtside" element={<Courtside />} />
+              <Route path="/mode/courtside/sample" element={<Courtside sample />} />
               <Route path="/team-mode" element={<TeamMode />} />
               <Route path="/log" element={<Log />} />
               <Route path="/log/:subTab" element={<Log />} />

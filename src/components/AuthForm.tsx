@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -52,7 +52,8 @@ const isValidPhoneNumber = (phone: string): boolean => {
   return digits.length === 10 || (digits.length === 11 && digits.startsWith('1'));
 };
 
-export function AuthForm() {
+export function AuthForm({ courtside = false }: { courtside?: boolean } = {}) {
+  const navigate = useNavigate();
   const [showClaimCard, setShowClaimCard] = useState(false);
   const [isLogin, setIsLogin] = useState(true);
   const [authMethod, setAuthMethod] = useState<'email' | 'phone'>('email');
@@ -432,7 +433,7 @@ export function AuthForm() {
             Track live basketball stats and give every game a shareable recap.
           </p>
           <Button asChild size="lg" className="mt-5 self-start bg-[#ff805e] px-4 text-[#211711] hover:bg-[#ffa084]">
-            <Link to="/demo">Try a Sample Game</Link>
+            <Link to={courtside ? '/mode/courtside/sample' : '/demo'}>Try a Sample Game</Link>
           </Button>
         </section>
         <section className="courtside-sign-in w-full" aria-label="Sign in to Hoop Journal">
@@ -486,7 +487,7 @@ export function AuthForm() {
               type="button"
               variant="outline"
               className="w-full h-12 text-base font-medium"
-              onClick={() => enterGuestMode()}
+              onClick={() => courtside ? navigate('/mode/courtside/sample') : enterGuestMode()}
             >
               Continue as Guest
             </Button>

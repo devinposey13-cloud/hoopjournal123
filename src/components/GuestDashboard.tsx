@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ModeSwitch } from '@/features/courtside/Modes';
 import { MobileJournalHeader } from '@/components/HoopJournalBrand';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/hooks/useAuth';
@@ -137,6 +138,7 @@ export function GuestDashboard() {
 
   return (
     <div className="min-h-screen bg-background pb-20">
+      <ModeSwitch />
       <MobileJournalHeader />
       {/* Guest banner */}
       <div className="bg-primary/10 border-b border-primary/20 px-4 py-2 flex items-center justify-between">
@@ -171,7 +173,7 @@ export function GuestDashboard() {
               <Button className="flex-1 gradient-primary font-semibold" onClick={guard}>
                 <Plus className="w-4 h-4 mr-2" /> Log Game
               </Button>
-              <Button asChild variant="outline" className="flex-1"><Link to="/team-mode">Team Mode</Link></Button>
+              <Button asChild variant="outline" className="flex-1"><Link to="/team-mode">Legacy Team Mode</Link></Button>
             </div>
 
             <RecentActivity

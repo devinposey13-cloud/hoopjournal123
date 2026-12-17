@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { AnimatePresence } from 'framer-motion';
+import { ModeSwitch } from '@/features/courtside/Modes';
+import { VerifiedStats } from '@/features/courtside/VerifiedStats';
 import { Navigation, Tab } from '@/components/Navigation';
 import { BroadcastNotifications } from '@/components/BroadcastNotifications';
 import { MobileJournalHeader } from '@/components/HoopJournalBrand';
@@ -393,7 +395,7 @@ export default function Index() {
   }
 
   if (activeRoute === 'auth_form') {
-    return <AuthForm />;
+    return <><ModeSwitch /><AuthForm /></>;
   }
 
   if (activeRoute === 'blocked') {
@@ -457,7 +459,7 @@ export default function Index() {
   };
 
   if (showOnboarding) {
-    return <OnboardingFlow onComplete={handleOnboardingComplete} />;
+    return <><ModeSwitch /><OnboardingFlow onComplete={handleOnboardingComplete} /></>;
   }
 
   const today = startOfDay(new Date());
@@ -671,6 +673,7 @@ export default function Index() {
   if (dataLoading) {
     return (
       <div className={`min-h-screen bg-background ${isMobile ? 'pb-20' : ''}`}>
+        <ModeSwitch />
         {isMobile && <MobileJournalHeader />}
         {!isMobile && (
           <Navigation 
@@ -720,6 +723,7 @@ export default function Index() {
   return (
     <div className={`min-h-screen bg-background ${isMobile ? 'pb-20' : ''}`}>
       {/* Desktop: Top Navigation */}
+      <ModeSwitch />
       {isMobile && <MobileJournalHeader />}
       {!isMobile && (
         <Navigation 
@@ -751,6 +755,7 @@ export default function Index() {
       )}
 
       <main className="container mx-auto px-4 py-6">
+        {activeTab === 'dashboard' && <VerifiedStats />}
         {/* Dashboard Tab */}
         {activeTab === 'dashboard' && (
           <div className="animate-fade-in">
