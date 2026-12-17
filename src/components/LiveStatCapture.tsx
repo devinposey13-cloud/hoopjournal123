@@ -910,7 +910,7 @@ export function LiveStatCapture({
       )}
 
       {/* Sideways: court on the left (about 55%), every other control on the right. Upright: court on top. */}
-      <main className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 landscape:grid landscape:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] landscape:grid-rows-[minmax(0,1fr)]">
+      <main className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 landscape:my-auto landscape:grid landscape:h-[min(calc(100dvh-4rem),calc((100vw-1.5rem)*0.462+4.875rem))] landscape:flex-none landscape:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] landscape:grid-rows-[minmax(0,1fr)] widescreen:h-[min(calc(100dvh-4rem),calc((100vw-1.5rem)*0.462-3.3rem))]">
         {/* Court and its Made / Miss confirmation: never scrolls away */}
         {/* On a wide, short screen the Made / Miss column sits beside the court so the court keeps the full height. */}
         <section aria-label="Shot chart" data-testid="court-pane" className="flex min-h-0 min-w-0 flex-col gap-1.5 portrait:shrink-0 widescreen:flex-row">
@@ -988,14 +988,14 @@ export function LiveStatCapture({
           </div>
 
           {/* Free throws: no court tap */}
-          <div className="grid max-h-20 min-h-[48px] flex-1 grid-cols-2 gap-1.5" role="group" aria-label="Free throws">
+          <div className="grid max-h-20 min-h-[48px] flex-1 grid-cols-2 gap-1.5 landscape:max-h-none" role="group" aria-label="Free throws">
             <StatButton label="FT Made" variant="success" emphasis="primary" ariaLabel="FT Made" className="h-full"
               onPress={() => recordStat({ type: 'ftMade', value: 1, label: 'FT Made' })} />
             <StatButton label="FT Miss" variant="danger" emphasis="secondary" ariaLabel="FT Miss" className="h-full"
               onPress={() => recordStat({ type: 'ftAttempted', value: 1, label: 'FT Miss' })} />
           </div>
 
-          <div className="grid max-h-48 min-h-[102px] flex-[2] grid-cols-4 grid-rows-2 gap-1.5" role="group" aria-label="Other stats">
+          <div className="grid max-h-48 min-h-[102px] flex-[2] grid-cols-4 grid-rows-2 gap-1.5 landscape:max-h-none" role="group" aria-label="Other stats">
             <StatButton stacked label="DREB" count={currentStats.defensiveRebounds} variant="primary" emphasis="primary"
               onPress={() => recordStat({ type: 'defensiveRebounds', value: 1, label: 'Def. Rebound' })} />
             <StatButton stacked label="OREB" count={currentStats.offensiveRebounds} variant="success" emphasis="secondary"
