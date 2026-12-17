@@ -28,6 +28,8 @@ export interface GameStats {
   offensiveRebounds?: number;
   defensiveRebounds?: number;
   gamePhotoUrl?: string;
+  /** Shot locations the player tapped on the court; shots logged without one are not in it. */
+  shotChart?: import('@/lib/shotChart').ChartShot[];
   teamId?: string;
   teamName?: string;
   halftimeScoreUs?: number;

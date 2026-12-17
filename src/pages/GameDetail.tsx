@@ -27,6 +27,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { GameStatsForm } from '@/components/GameStatsForm';
 import { LiveStatCapture, LiveStatsSaveData } from '@/components/LiveStatCapture';
+import { ShotCourt } from '@/components/live/ShotCourt';
+import { mergeCharts, parseChart } from '@/lib/shotChart';
 import { PostGameRecap } from '@/components/PostGameRecap';
 import { PostGameTalk } from '@/components/PostGameTalk';
 import { PregameTalk } from '@/components/PregameTalk';
@@ -152,6 +154,7 @@ export default function GameDetail() {
               ftAttempted: data.ft_attempted,
               isWin: data.is_win,
               gamePhotoUrl: data.game_photo_url,
+              shotChart: parseChart((data as any).shot_chart),
               teamId: data.team_id || undefined,
               teamName: (data.player_teams as any)?.name || undefined,
               halftimeScoreUs: data.halftime_score_us ?? undefined,
@@ -332,6 +335,7 @@ export default function GameDetail() {
               ft_attempted: gameData.ftAttempted,
               is_win: gameData.isWin,
               game_photo_url: gameData.gamePhotoUrl,
+              shot_chart: mergeCharts(game.shotChart, saveData?.shotChart) as any,
               halftime_score_us: saveData?.halftimeScore?.us ?? null,
               halftime_score_them: saveData?.halftimeScore?.them ?? null,
               final_score_us: saveData?.finalScore?.us ?? null,
@@ -368,6 +372,7 @@ export default function GameDetail() {
               ftAttempted: data.ft_attempted,
               isWin: data.is_win,
               gamePhotoUrl: data.game_photo_url,
+              shotChart: parseChart((data as any).shot_chart),
               halftimeScoreUs: data.halftime_score_us ?? undefined,
               halftimeScoreThem: data.halftime_score_them ?? undefined,
               finalScoreUs: data.final_score_us ?? undefined,
@@ -410,6 +415,7 @@ export default function GameDetail() {
               ft_attempted: gameData.ftAttempted,
               is_win: gameData.isWin,
               game_photo_url: gameData.gamePhotoUrl,
+              shot_chart: mergeCharts(undefined, saveData?.shotChart) as any,
               halftime_score_us: saveData?.halftimeScore?.us ?? null,
               halftime_score_them: saveData?.halftimeScore?.them ?? null,
               final_score_us: saveData?.finalScore?.us ?? null,
@@ -447,6 +453,7 @@ export default function GameDetail() {
               ft_attempted: gameData.ftAttempted,
               is_win: gameData.isWin,
               game_photo_url: gameData.gamePhotoUrl,
+              shot_chart: mergeCharts(undefined, saveData?.shotChart) as any,
               halftime_score_us: saveData?.halftimeScore?.us ?? null,
               halftime_score_them: saveData?.halftimeScore?.them ?? null,
               final_score_us: saveData?.finalScore?.us ?? null,
@@ -485,6 +492,7 @@ export default function GameDetail() {
             ftAttempted: data.ft_attempted,
             isWin: data.is_win,
             gamePhotoUrl: data.game_photo_url,
+            shotChart: parseChart((data as any).shot_chart),
             halftimeScoreUs: data.halftime_score_us ?? undefined,
             halftimeScoreThem: data.halftime_score_them ?? undefined,
             finalScoreUs: data.final_score_us ?? undefined,
@@ -1166,6 +1174,21 @@ export default function GameDetail() {
               percentage={ftPct}
             />
           </div>
+
+          {/* Shot chart: only shots the player placed on the court */}
+          {!!game.shotChart?.length && (
+            <div className="mb-6" data-testid="game-shot-chart">
+              <h3 className="text-lg font-semibold mb-1">Shot Chart</h3>
+              <p className="text-xs text-muted-foreground mb-3">
+                {game.shotChart.length} of {totalFgAttempted} field goal attempts were placed on the court
+                ({game.shotChart.filter((shot) => shot.made).length} made ●, {game.shotChart.filter((shot) => !shot.made).length} missed ✕).
+                Shots logged without a location are not shown.
+              </p>
+              <div className="mx-auto aspect-[500/420] w-full max-w-md">
+                <ShotCourt shots={game.shotChart} />
+              </div>
+            </div>
+          )}
 
           {/* Performance Stats */}
           <h3 className="text-lg font-semibold mb-4">Performance Stats</h3>

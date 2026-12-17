@@ -1,4 +1,7 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef, useContext } from 'react';
+import { ShotCourt } from '@/components/live/ShotCourt';
+import { ActiveProfileContext } from '@/hooks/useActiveProfile';
+import { ChartShot, ShotSpot, chartFromHistory, newShotId, suggestPoints, validSpot } from '@/lib/shotChart';
 import { HoopJournalMark } from '@/components/HoopJournalBrand';
 import { Button } from '@/components/ui/button';
 import { LongPressButton } from '@/components/ui/long-press-button';
@@ -69,6 +72,17 @@ interface StatAction {
   value: number;
   label: string;
   half: 1 | 2;
+  /** Where the shot was taken, only when the player tapped the court for it. */
+  shot?: ShotSpot;
+}
+
+/** A spot tapped on the court that is waiting for Made or Miss; it counts for nothing yet. */
+interface PendingShot {
+  x: number;
+  y: number;
+  /** What the spot looks like, or null when it is too close to the line to call. */
+  suggested: 2 | 3 | null;
+  pts: 2 | 3 | null;
 }
 
 export interface TeamScore {
@@ -81,6 +95,8 @@ export interface LiveStatsSaveData {
   firstHalf: HalfStats;
   secondHalf: HalfStats;
   gamePhotoUrl?: string;
+  /** Shots the player placed on the court. Shots logged without a location are not in it. */
+  shotChart?: ChartShot[];
   isWin?: boolean;
   halftimeScore?: TeamScore;
   finalScore?: TeamScore;
@@ -151,6 +167,14 @@ export function LiveStatCapture({
   const [showFinalScoreDialog, setShowFinalScoreDialog] = useState(false);
   const [editingStat, setEditingStat] = useState<{ key: keyof LiveStats; label: string } | null>(null);
   const [editingValue, setEditingValue] = useState<string>('');
+  const [pending, setPending] = useState<PendingShot | null>(null);
+  // Read by the Made/Miss buttons so two fast taps can never count one spot twice.
+  const pendingRef = useRef<PendingShot | null>(null);
+  const [showRotateHint, setShowRotateHint] = useState(() => {
+    try { return localStorage.getItem('hj-live-rotate-hint') !== 'off'; } catch { return true; }
+  });
+  const profile = useContext(ActiveProfileContext)?.activeProfile;
+  const playerName = profile?.name || 'You';
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isAutosaveEnabledRef = useRef(true);
   const { playSound } = useSoundEffects();
@@ -453,6 +477,50 @@ export function LiveStatCapture({
     setHistory(prev => prev.slice(0, -1));
   }, [history]);
 
+  // Court: a tap only marks a spot. Nothing is counted until Made or Miss.
+  const holdPending = useCallback((next: PendingShot | null) => {
+    pendingRef.current = next;
+    setPending(next);
+  }, []);
+
+  const placeShot = useCallback((spot: { x: number; y: number }) => {
+    if (!validSpot(spot)) return;
+    const suggested = suggestPoints(spot);
+    holdPending({ x: spot.x, y: spot.y, suggested, pts: suggested });
+    triggerHaptic('light');
+  }, [holdPending, triggerHaptic]);
+
+  const setPendingPoints = useCallback((pts: 2 | 3) => {
+    if (pendingRef.current) holdPending({ ...pendingRef.current, pts });
+  }, [holdPending]);
+
+  const cancelPending = useCallback(() => holdPending(null), [holdPending]);
+
+  const confirmShot = useCallback((made: boolean) => {
+    const spot = pendingRef.current;
+    if (!spot || spot.pts === null) return;
+    holdPending(null);
+    const type = spot.pts === 3 ? (made ? 'threePtMade' : 'threePtAttempted') : (made ? 'fgMade' : 'fgAttempted');
+    recordStat({
+      type,
+      value: 1,
+      label: `${spot.pts}PT ${made ? 'Made' : 'Miss'}`,
+      shot: { id: newShotId(), x: spot.x, y: spot.y },
+    });
+  }, [holdPending, recordStat]);
+
+  useEffect(() => {
+    if (!pending) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') cancelPending(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pending, cancelPending]);
+
+  const dismissRotateHint = () => {
+    setShowRotateHint(false);
+    try { localStorage.setItem('hj-live-rotate-hint', 'off'); } catch { /* private mode */ }
+  };
+
   // Undo last shot for a specific shot type (2PT, 3PT, FT)
   const undoLastShot = useCallback((shotType: '2pt' | '3pt' | 'ft') => {
     // Find the last action matching this shot type in current half
@@ -645,6 +713,7 @@ export function LiveStatCapture({
       firstHalf: firstHalfStats,
       secondHalf: secondHalfStats,
       gamePhotoUrl: gamePhoto || undefined,
+      shotChart: chartFromHistory(history),
       isWin: determinedWin,
       halftimeScore: halftimeScore ?? undefined,
       finalScore: { us, them },
@@ -661,6 +730,7 @@ export function LiveStatCapture({
       firstHalf: firstHalfStats,
       secondHalf: secondHalfStats,
       gamePhotoUrl: gamePhoto || undefined,
+      shotChart: chartFromHistory(history),
       isWin: isWin ?? undefined,
       halftimeScore: halftimeScore ?? undefined,
       finalScore: finalScore ?? undefined,
@@ -721,8 +791,33 @@ export function LiveStatCapture({
   const threePct = currentStats.threePtAttempted > 0 ? Math.round((currentStats.threePtMade / currentStats.threePtAttempted) * 100) : 0;
   const ftPct = currentStats.ftAttempted > 0 ? Math.round((currentStats.ftMade / currentStats.ftAttempted) * 100) : 0;
 
+  // Game totals. Holding one corrects the current half, as before.
+  const totals = (
+    <div className="grid grid-cols-6 gap-0.5 text-center" aria-label="Game totals. Hold a number to correct it.">
+      <EditableStatCell value={totalStats.rebounds} label="REB" statKey="rebounds" onLongPress={handleStartEditStat} small />
+      <EditableStatCell value={totalStats.assists} label="AST" statKey="assists" onLongPress={handleStartEditStat} small />
+      <EditableStatCell value={totalStats.steals} label="STL" statKey="steals" onLongPress={handleStartEditStat} small />
+      <EditableStatCell value={totalStats.blocks} label="BLK" statKey="blocks" onLongPress={handleStartEditStat} small />
+      <EditableStatCell value={totalStats.turnovers} label="TO" statKey="turnovers" onLongPress={handleStartEditStat} small />
+      <div className={cn('rounded-md', totalStats.fouls >= 4 && 'bg-red-500/20 ring-1 ring-red-500/50', totalStats.fouls >= 5 && 'animate-pulse')}>
+        <p className={cn('text-sm font-bold', totalStats.fouls >= 4 && 'text-red-400')}>{totalStats.fouls}</p>
+        <p className={cn('text-[9px] uppercase', totalStats.fouls >= 4 ? 'text-red-400/80' : 'text-muted-foreground/70')}>{totalStats.fouls >= 5 ? 'OUT' : 'PF'}</p>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div
+      data-testid="live-capture"
+      className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-background"
+      style={{
+        // Keep clear of the notch and home bar in either orientation.
+        paddingTop: 'env(safe-area-inset-top)',
+        paddingRight: 'env(safe-area-inset-right)',
+        paddingBottom: 'env(safe-area-inset-bottom)',
+        paddingLeft: 'env(safe-area-inset-left)',
+      }}
+    >
       {/* Visual Feedback Overlays */}
       <FireCelebration show={showFireCelebration} />
       {statFlash && (
@@ -734,527 +829,246 @@ export function LiveStatCapture({
         />
       )}
       
-      {/* Header - Compact */}
-      <div className="bg-card border-b border-border px-3 py-2 flex items-center justify-between gap-1 sticky top-0 z-10">
-        <div className="flex shrink-0 items-center gap-1">
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setShowCancelConfirm(true)} aria-label="Leave live capture">
-            <ArrowLeft className="w-4 h-4" />
-          </Button>
-          <HoopJournalMark className="h-7 w-7" />
-        </div>
-        <div className="text-center flex min-w-0 items-center gap-2">
-          {/* LIVE Indicator */}
-          <Badge variant="destructive" className="animate-pulse gap-1 px-2 py-0.5 text-[10px]">
-            <Radio className="w-3 h-3" />
-            LIVE
-          </Badge>
-          <div>
-            <p className="text-[10px] text-muted-foreground uppercase tracking-wider">vs</p>
-            <p className="break-words font-semibold text-sm leading-tight">{opponent}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-0.5">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/gif,image/webp,image/heic"
-            
-            onChange={handlePhotoCapture}
-            className="hidden"
-          />
-          <Button 
-            variant="ghost" 
-            size="icon"
-            className="h-8 w-8"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isUploadingPhoto}
-          >
-            {isUploadingPhoto ? (
-              <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-            ) : gamePhoto ? (
-              <ImageIcon className="w-4 h-4 text-green-400" />
-            ) : (
-              <Camera className="w-4 h-4" />
+      {/* Top line: who, score, period, photo, undo */}
+      <header className="flex shrink-0 items-center gap-1.5 border-b border-border bg-card px-2 py-1">
+        <Button variant="ghost" size="icon" className="h-11 w-9 shrink-0" onClick={() => setShowCancelConfirm(true)} aria-label="Leave live capture">
+          <ArrowLeft className="w-4 h-4" />
+        </Button>
+        <div className="min-w-0 flex-1 landscape:max-w-[11rem]">
+          <p className="truncate text-xs font-semibold leading-tight">
+            {playerName} <span className="font-normal text-muted-foreground">vs</span> {opponent}
+          </p>
+          <p className="flex items-center gap-1 truncate text-[10px] font-semibold uppercase tracking-wider text-destructive">
+            <Radio className="h-3 w-3 shrink-0 animate-pulse" />
+            Live
+            {halftimeScore && (
+              <button type="button" className="ml-1 normal-case tracking-normal text-muted-foreground underline-offset-2 hover:underline" onClick={() => setShowHalftimeDialog(true)} aria-label="Edit halftime score">
+                HT {halftimeScore.us}-{halftimeScore.them}
+              </button>
             )}
-          </Button>
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={undoLast} disabled={history.length === 0}>
-            <Undo2 className="w-4 h-4" />
-          </Button>
+          </p>
         </div>
-      </div>
-
-      {/* Photo Preview */}
-      {gamePhoto && (
-        <div className="relative">
-          <img 
-            src={gamePhoto} 
-            alt="Game photo" 
-            className="w-full h-32 object-cover"
-          />
-          <Button
-            variant="destructive"
-            size="icon"
-            className="absolute top-2 right-2 w-8 h-8"
-            onClick={removePhoto}
+        <div className="shrink-0 px-1 text-center" aria-label={`${totalStats.points} points. First half ${firstHalfStats.points}, second half ${secondHalfStats.points}.`}>
+          <p className="text-2xl font-bold leading-none text-primary" data-testid="live-points">{totalStats.points}</p>
+          <p className="text-[9px] uppercase text-muted-foreground">PTS</p>
+        </div>
+        <div className="hidden min-w-0 flex-1 landscape:block">{totals}</div>
+        <div className="flex shrink-0 overflow-hidden rounded-md border border-border" role="group" aria-label="Period">
+          <button
+            type="button"
+            aria-pressed={currentHalf === 1}
+            onClick={() => setCurrentHalf(1)}
+            className={cn('h-11 px-2 text-xs font-semibold', currentHalf === 1 ? 'bg-primary text-primary-foreground' : 'text-muted-foreground')}
           >
+            1st
+          </button>
+          <button
+            type="button"
+            aria-pressed={currentHalf === 2}
+            onClick={() => handleSwitchToSecondHalf()}
+            className={cn('h-11 border-l border-border px-2 text-xs font-semibold', currentHalf === 2 ? 'bg-primary text-primary-foreground' : 'text-muted-foreground')}
+          >
+            2nd{halftimeScore && <span className="ml-0.5 opacity-70">✓</span>}
+          </button>
+        </div>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/gif,image/webp,image/heic"
+          onChange={handlePhotoCapture}
+          className="hidden"
+        />
+        {gamePhoto && (
+          <Button variant="ghost" size="icon" className="h-11 w-8 shrink-0 text-muted-foreground" onClick={removePhoto} aria-label="Remove game photo">
             <Trash2 className="w-4 h-4" />
           </Button>
-          <div className="absolute bottom-2 left-2 bg-black/50 text-white text-xs px-2 py-1 rounded">
-            📸 Game Day Photo
-          </div>
-        </div>
-      )}
-
-      {/* Last Action Indicator */}
-      {lastAction && (
-        <div className="bg-primary/20 text-primary text-center py-2 text-sm font-medium animate-pulse">
-          + {lastAction} ({currentHalf === 1 ? '1st' : '2nd'} Half)
-        </div>
-      )}
-
-      {/* Points Display - Compact */}
-      <div className="bg-gradient-to-r from-primary to-primary/80 py-3 text-center">
-        <p className="text-4xl font-bold text-primary-foreground">{totalStats.points}</p>
-        <div className="flex justify-center gap-4 mt-1 text-primary-foreground/70 text-xs">
-          <span>1st: {firstHalfStats.points}</span>
-          <span>2nd: {secondHalfStats.points}</span>
-        </div>
-      </div>
-
-      {/* Quick Stats Bar - Compact */}
-      <div className="grid grid-cols-6 gap-0.5 px-2 py-1 bg-card border-b border-border">
-        <div className="text-center py-1">
-          <p className="text-base font-bold">{totalStats.rebounds}</p>
-          <p className="text-[9px] text-muted-foreground uppercase">REB</p>
-        </div>
-        <div className="text-center py-1">
-          <p className="text-base font-bold">{totalStats.assists}</p>
-          <p className="text-[9px] text-muted-foreground uppercase">AST</p>
-        </div>
-        <div className="text-center py-1">
-          <p className="text-base font-bold">{totalStats.steals}</p>
-          <p className="text-[9px] text-muted-foreground uppercase">STL</p>
-        </div>
-        <div className="text-center py-1">
-          <p className="text-base font-bold">{totalStats.blocks}</p>
-          <p className="text-[9px] text-muted-foreground uppercase">BLK</p>
-        </div>
-        <div className="text-center py-1">
-          <p className="text-base font-bold">{totalStats.turnovers}</p>
-          <p className="text-[9px] text-muted-foreground uppercase">TO</p>
-        </div>
-        <div className={cn(
-          "text-center py-1 rounded-md transition-all duration-300",
-          totalStats.fouls >= 4 && "bg-red-500/20 ring-1 ring-red-500/50",
-          totalStats.fouls >= 5 && "bg-red-500/30 ring-2 ring-red-500 animate-pulse"
-        )}>
-          <p className={cn(
-            "text-base font-bold transition-colors",
-            totalStats.fouls >= 4 && "text-red-400",
-            totalStats.fouls >= 5 && "text-red-300"
-          )}>
-            {totalStats.fouls}
-            {totalStats.fouls >= 4 && (
-              <span className="ml-0.5 text-[10px]">⚠️</span>
-            )}
-          </p>
-          <p className={cn(
-            "text-[9px] uppercase transition-colors",
-            totalStats.fouls >= 4 ? "text-red-400/80" : "text-muted-foreground"
-          )}>
-            {totalStats.fouls >= 5 ? "OUT" : "PF"}
-          </p>
-        </div>
-      </div>
-
-      {/* Remote Buttons - Compact */}
-      <div className="flex-1 px-3 py-2 space-y-2 overflow-auto">
-        {/* Half Selection - Compact */}
-        <div className="flex gap-2 justify-center">
-          <Button
-            variant={currentHalf === 1 ? "default" : "outline"}
-            onClick={() => setCurrentHalf(1)}
-            size="sm"
-            className={cn(
-              "flex-1 max-w-[120px] font-semibold h-8",
-              currentHalf === 1 && "gradient-primary"
-            )}
-          >
-            1st Half
-          </Button>
-          <Button
-            variant={currentHalf === 2 ? "default" : "outline"}
-            onClick={() => handleSwitchToSecondHalf()}
-            size="sm"
-            className={cn(
-              "flex-1 max-w-[120px] font-semibold h-8",
-              currentHalf === 2 && "gradient-primary"
-            )}
-          >
-            2nd Half
-            {halftimeScore && <span className="ml-1 text-xs opacity-70">✓</span>}
-          </Button>
-        </div>
-
-        {/* Current Half Stats Display - Prominent & Editable */}
-        <div className="bg-gradient-to-r from-primary/10 via-primary/5 to-primary/10 rounded-lg p-3 border border-primary/20">
-          <div className="text-center mb-2">
-            <span className="text-xs font-semibold text-primary uppercase tracking-wider">
-              {currentHalf === 1 ? '1st Half' : '2nd Half'} Stats
-            </span>
-            <p className="text-[9px] text-muted-foreground mt-0.5">Hold to edit</p>
-          </div>
-          <div className="grid grid-cols-5 gap-2 text-center">
-            <div className="p-1.5 rounded-md bg-muted/30">
-              <p className="text-xl font-bold">{currentStats.points}</p>
-              <p className="text-[9px] text-muted-foreground uppercase">PTS</p>
-            </div>
-            <EditableStatCell 
-              value={currentStats.rebounds} 
-              label="REB" 
-              statKey="rebounds"
-              onLongPress={handleStartEditStat}
-            />
-            <EditableStatCell 
-              value={currentStats.assists} 
-              label="AST" 
-              statKey="assists"
-              onLongPress={handleStartEditStat}
-            />
-            <EditableStatCell 
-              value={currentStats.steals} 
-              label="STL" 
-              statKey="steals"
-              onLongPress={handleStartEditStat}
-            />
-            <EditableStatCell 
-              value={currentStats.blocks} 
-              label="BLK" 
-              statKey="blocks"
-              onLongPress={handleStartEditStat}
-            />
-          </div>
-          <div className="grid grid-cols-4 gap-2 text-center mt-2 pt-2 border-t border-primary/10">
-            <div className="p-1.5 rounded-md bg-muted/30">
-              <p className="text-sm font-bold">{currentStats.fgMade}/{currentStats.fgAttempted}</p>
-              <p className="text-[9px] text-muted-foreground uppercase">2PT</p>
-            </div>
-            <div className="p-1.5 rounded-md bg-muted/30">
-              <p className="text-sm font-bold">{currentStats.threePtMade}/{currentStats.threePtAttempted}</p>
-              <p className="text-[9px] text-muted-foreground uppercase">3PT</p>
-            </div>
-            <div className="p-1.5 rounded-md bg-muted/30">
-              <p className="text-sm font-bold">{currentStats.ftMade}/{currentStats.ftAttempted}</p>
-              <p className="text-[9px] text-muted-foreground uppercase">FT</p>
-            </div>
-            <EditableStatCell 
-              value={currentStats.turnovers} 
-              label="TO" 
-              statKey="turnovers"
-              onLongPress={handleStartEditStat}
-              small
-            />
-          </div>
-        </div>
-
-        {/* Halftime Score Display - Compact */}
-        {halftimeScore && (
-          <div className="bg-muted/30 rounded-md px-2 py-1 text-center text-xs flex items-center justify-center gap-1">
-            <span className="text-muted-foreground">HT:</span>
-            <span className="font-semibold">{halftimeScore.us}-{halftimeScore.them}</span>
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              className="h-5 text-[10px] px-1"
-              onClick={() => setShowHalftimeDialog(true)}
-            >
-              Edit
-            </Button>
-          </div>
         )}
-
-
-        {/* Game Result Selection - Compact */}
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] text-muted-foreground uppercase">Result:</span>
-          <Button
-            variant={isWin === true ? "default" : "outline"}
-            onClick={() => handleWinLossClick(true)}
-            size="sm"
-            className={cn(
-              "h-7 px-3 text-xs font-semibold transition-all",
-              isWin === true 
-                ? "bg-green-500 hover:bg-green-600 text-white shadow-[0_0_15px_rgba(34,197,94,0.6)] animate-bounce-select" 
-                : isWin === null
-                  ? "animate-[pulse_2s_ease-in-out_infinite] shadow-[0_0_10px_rgba(34,197,94,0.3)] border-green-500/50 hover:border-green-500 hover:shadow-[0_0_15px_rgba(34,197,94,0.5)]"
-                  : "border-green-500/30 hover:border-green-500/50"
-            )}
-          >
-            <Check className="w-3 h-3 mr-1" />
-            Win
-          </Button>
-          <Button
-            variant={isWin === false ? "default" : "outline"}
-            onClick={() => handleWinLossClick(false)}
-            size="sm"
-            className={cn(
-              "h-7 px-3 text-xs font-semibold transition-all",
-              isWin === false 
-                ? "bg-red-500 hover:bg-red-600 text-white shadow-[0_0_15px_rgba(239,68,68,0.6)] animate-bounce-select" 
-                : isWin === null
-                  ? "animate-[pulse_2s_ease-in-out_infinite] shadow-[0_0_10px_rgba(239,68,68,0.3)] border-red-500/50 hover:border-red-500 hover:shadow-[0_0_15px_rgba(239,68,68,0.5)]"
-                  : "border-red-500/30 hover:border-red-500/50"
-            )}
-          >
-            <X className="w-3 h-3 mr-1" />
-            Loss
-          </Button>
-          {/* Final Score Display - Inline */}
-          {finalScore && (
-            <span className="text-xs text-muted-foreground ml-auto">
-              {finalScore.us}-{finalScore.them}
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                className="h-5 text-[10px] px-1 ml-1"
-                onClick={() => setShowFinalScoreDialog(true)}
-              >
-                ✏️
-              </Button>
-            </span>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-11 w-9 shrink-0"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={isUploadingPhoto}
+          aria-label={gamePhoto ? 'Replace game photo' : 'Add game photo'}
+        >
+          {isUploadingPhoto ? (
+            <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          ) : gamePhoto ? (
+            <img src={gamePhoto} alt="Game photo" className="h-7 w-7 rounded object-cover ring-1 ring-green-400" />
+          ) : (
+            <Camera className="w-4 h-4" />
           )}
+        </Button>
+        <Button variant="ghost" size="icon" className="h-11 w-9 shrink-0" onClick={undoLast} disabled={history.length === 0} aria-label="Undo last action">
+          <Undo2 className="w-4 h-4" />
+        </Button>
+      </header>
+
+      {/* Upright phone: the totals get their own line, and a nudge to turn the phone */}
+      <div className="shrink-0 border-b border-border bg-card px-2 landscape:hidden">{totals}</div>
+      {showRotateHint && (
+        <div className="flex shrink-0 items-center justify-center gap-2 bg-muted/40 px-2 py-0.5 text-[11px] text-muted-foreground landscape:hidden sm:hidden">
+          <span>Turn your phone sideways for the full court layout.</span>
+          <button type="button" className="px-2 py-1 font-semibold text-foreground" onClick={dismissRotateHint}>Got it</button>
         </div>
+      )}
 
-        {/* Shooting Section - Compact */}
-        <div className="space-y-2">
-          <h3 className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Shooting</h3>
-          
-          {/* 2PT Field Goals - Compact */}
-          <div className="bg-card rounded-lg p-2 border border-border">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-1.5">
-                <Target className="w-3.5 h-3.5 text-primary" />
-                <span className="font-medium text-sm">2PT</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground">
-                  {currentStats.fgMade}/{currentStats.fgAttempted} ({fgPct}%)
-                </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                  onClick={() => undoLastShot('2pt')}
-                  disabled={!history.some(a => a.half === currentHalf && (a.type === 'fgMade' || a.type === 'fgAttempted'))}
+      <main className="grid min-h-0 flex-1 gap-2 p-2 portrait:grid-cols-2 portrait:grid-rows-[auto_minmax(0,1fr)] landscape:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        {/* Court */}
+        <section
+          aria-label="Shot chart"
+          className="relative mx-auto aspect-[500/420] self-center portrait:col-span-2 portrait:w-[min(100%,calc(34dvh*1.19))] landscape:order-2 landscape:w-[min(46vw,calc((100dvh-4.5rem)*1.19))]"
+        >
+          <ShotCourt shots={chartFromHistory(history)} pending={pending} onPlace={placeShot} />
+          {!pending && (
+            <p className={cn(
+              'pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px]',
+              lastAction ? 'bg-primary text-primary-foreground font-semibold' : 'bg-background/70 text-muted-foreground'
+            )} aria-live="polite">
+              {lastAction ? `+ ${lastAction} (${currentHalf === 1 ? '1st' : '2nd'} Half)` : 'Tap the court to place a shot'}
+            </p>
+          )}
+          {pending && (
+            <div role="group" aria-label="Confirm shot" className="absolute inset-x-1 bottom-1 rounded-lg border border-border bg-card/95 p-1 shadow-lg">
+              <p className="px-1 pb-1 text-[11px] text-muted-foreground">
+                {pending.pts === null
+                  ? 'Too close to the line to call. Choose 2PT or 3PT.'
+                  : pending.suggested === pending.pts
+                    ? `Looks like a ${pending.pts}. Change it if not, then Made or Miss.`
+                    : `Counted as a ${pending.pts}. Made or Miss?`}
+              </p>
+              <div className="flex items-stretch gap-1">
+                <div className="flex overflow-hidden rounded-md border border-border" role="group" aria-label="Shot value">
+                  {([2, 3] as const).map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={pending.pts === value}
+                      onClick={() => setPendingPoints(value)}
+                      className={cn('min-h-[44px] px-2.5 text-xs font-semibold', value === 3 && 'border-l border-border', pending.pts === value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground')}
+                    >
+                      {value}PT
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  disabled={pending.pts === null}
+                  onClick={() => confirmShot(true)}
+                  className="min-h-[44px] flex-1 rounded-md border border-green-400/50 bg-green-500/30 text-sm font-semibold text-green-300 disabled:opacity-40"
                 >
-                  <Undo2 className="w-3 h-3" />
-                </Button>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <StatButton 
-                label="Made" 
-                variant="success"
-                emphasis="primary"
-                onPress={() => recordStat({ type: 'fgMade', value: 1, label: '2PT Made' })}
-              />
-              <StatButton 
-                label="Miss" 
-                variant="danger"
-                emphasis="secondary"
-                onPress={() => recordStat({ type: 'fgAttempted', value: 1, label: '2PT Miss' })}
-              />
-            </div>
-          </div>
-
-          {/* 3PT Field Goals - Compact */}
-          <div className="bg-card rounded-lg p-2 border border-border">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-1.5">
-                <Circle className="w-3.5 h-3.5 text-primary" />
-                <span className="font-medium text-sm">3PT</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground">
-                  {currentStats.threePtMade}/{currentStats.threePtAttempted} ({threePct}%)
-                </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                  onClick={() => undoLastShot('3pt')}
-                  disabled={!history.some(a => a.half === currentHalf && (a.type === 'threePtMade' || a.type === 'threePtAttempted'))}
+                  ● Made
+                </button>
+                <button
+                  type="button"
+                  disabled={pending.pts === null}
+                  onClick={() => confirmShot(false)}
+                  className="min-h-[44px] flex-1 rounded-md border border-red-400/50 bg-red-500/30 text-sm font-semibold text-red-300 disabled:opacity-40"
                 >
-                  <Undo2 className="w-3 h-3" />
-                </Button>
+                  ✕ Miss
+                </button>
+                <button type="button" onClick={cancelPending} aria-label="Cancel shot" className="min-h-[44px] w-10 rounded-md border border-border text-muted-foreground">
+                  <X className="mx-auto h-4 w-4" />
+                </button>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <StatButton 
-                label="Made" 
-                variant="success"
-                emphasis="primary"
-                onPress={() => recordStat({ type: 'threePtMade', value: 1, label: '3PT Made' })}
-              />
-              <StatButton 
-                label="Miss" 
-                variant="danger"
-                emphasis="secondary"
-                onPress={() => recordStat({ type: 'threePtAttempted', value: 1, label: '3PT Miss' })}
-              />
-            </div>
-          </div>
+          )}
+        </section>
 
-          {/* Free Throws - Compact */}
-          <div className="bg-card rounded-lg p-2 border border-border">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-1.5">
-                <Target className="w-3.5 h-3.5 text-primary" />
-                <span className="font-medium text-sm">FT</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground">
-                  {currentStats.ftMade}/{currentStats.ftAttempted} ({ftPct}%)
-                </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                  onClick={() => undoLastShot('ft')}
-                  disabled={!history.some(a => a.half === currentHalf && (a.type === 'ftMade' || a.type === 'ftAttempted'))}
+        {/* Shooting: quick entry without a location */}
+        <section aria-label="Shooting" className="flex min-h-0 flex-col gap-1.5 overflow-y-auto landscape:order-1">
+          {([
+            { key: '2pt', label: '2PT', made: 'fgMade', miss: 'fgAttempted', m: currentStats.fgMade, a: currentStats.fgAttempted, pct: fgPct },
+            { key: '3pt', label: '3PT', made: 'threePtMade', miss: 'threePtAttempted', m: currentStats.threePtMade, a: currentStats.threePtAttempted, pct: threePct },
+            { key: 'ft', label: 'FT', made: 'ftMade', miss: 'ftAttempted', m: currentStats.ftMade, a: currentStats.ftAttempted, pct: ftPct },
+          ] as const).map((row) => (
+            <div key={row.key} role="group" aria-label={row.label}>
+              <div className="flex items-center justify-between px-0.5 text-[11px] leading-4">
+                <span className="font-semibold">{row.label}</span>
+                <span className="text-muted-foreground" data-testid={`split-${row.key}`}>{row.m}/{row.a} ({row.pct}%)</span>
+                <button
+                  type="button"
+                  className="-my-1 p-1.5 text-muted-foreground disabled:opacity-30"
+                  aria-label={`Undo last ${row.label} shot`}
+                  onClick={() => undoLastShot(row.key)}
+                  disabled={!history.some(a => a.half === currentHalf && (a.type === row.made || a.type === row.miss))}
                 >
-                  <Undo2 className="w-3 h-3" />
-                </Button>
+                  <Undo2 className="h-3 w-3" />
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <StatButton label="Made" variant="success" emphasis="primary" ariaLabel={`${row.label} Made`}
+                  onPress={() => recordStat({ type: row.made, value: 1, label: `${row.label} Made` })} />
+                <StatButton label="Miss" variant="danger" emphasis="secondary" ariaLabel={`${row.label} Miss`}
+                  onPress={() => recordStat({ type: row.miss, value: 1, label: `${row.label} Miss` })} />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <StatButton 
-                label="Made" 
-                variant="success"
-                emphasis="primary"
-                onPress={() => recordStat({ type: 'ftMade', value: 1, label: 'FT Made' })}
-              />
-              <StatButton 
-                label="Miss" 
-                variant="danger"
-                emphasis="secondary"
-                onPress={() => recordStat({ type: 'ftAttempted', value: 1, label: 'FT Miss' })}
-              />
-            </div>
-          </div>
-        </div>
+          ))}
 
-        {/* Other Stats Section - Compact */}
-        <div className="space-y-2">
-          <h3 className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Other Stats</h3>
-          
-          {/* Rebounds Section - Defensive first (more common) */}
-          <div className="bg-card rounded-lg p-2 border border-border">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-1.5">
-                <Repeat className="w-3.5 h-3.5 text-primary" />
-                <span className="font-medium text-sm">Rebounds</span>
-              </div>
-              <span className="text-xs text-muted-foreground">
-                {currentStats.rebounds} ({currentStats.defensiveRebounds}D / {currentStats.offensiveRebounds}O)
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {/* Defensive first - more common */}
-              <StatButton 
-                label="DREB" 
-                count={currentStats.defensiveRebounds}
-                variant="primary"
-                emphasis="primary"
-                onPress={() => recordStat({ type: 'defensiveRebounds', value: 1, label: 'Def. Rebound' })}
-              />
-              <StatButton 
-                label="OREB" 
-                count={currentStats.offensiveRebounds}
-                variant="success"
-                emphasis="secondary"
-                onPress={() => recordStat({ type: 'offensiveRebounds', value: 1, label: 'Off. Rebound' })}
-              />
-            </div>
+          {/* Result */}
+          <div className="mt-auto flex items-center gap-1.5" role="group" aria-label="Result">
+            <Button
+              variant={isWin === true ? 'default' : 'outline'}
+              onClick={() => handleWinLossClick(true)}
+              className={cn('h-11 flex-1 px-1 text-xs font-semibold', isWin === true ? 'bg-green-500 hover:bg-green-600 text-white' : 'border-green-500/40')}
+              aria-pressed={isWin === true}
+            >
+              <Check className="w-3 h-3 mr-1" />
+              Win
+            </Button>
+            <Button
+              variant={isWin === false ? 'default' : 'outline'}
+              onClick={() => handleWinLossClick(false)}
+              className={cn('h-11 flex-1 px-1 text-xs font-semibold', isWin === false ? 'bg-red-500 hover:bg-red-600 text-white' : 'border-red-500/40')}
+              aria-pressed={isWin === false}
+            >
+              <X className="w-3 h-3 mr-1" />
+              Loss
+            </Button>
+            {finalScore && (
+              <button type="button" className="h-11 shrink-0 px-1 text-xs text-muted-foreground underline-offset-2 hover:underline" onClick={() => setShowFinalScoreDialog(true)} aria-label="Edit final score">
+                {finalScore.us}-{finalScore.them}
+              </button>
+            )}
           </div>
-          
-          {/* Assist emphasized - centered primary action */}
-          <div className="flex justify-center">
-            <div className="w-full max-w-xs">
-              <StatButton 
-                label="Assist" 
-                icon={Zap}
-                count={currentStats.assists}
-                variant="primary"
-                emphasis="primary"
-                fullWidth
-                onPress={() => recordStat({ type: 'assists', value: 1, label: 'Assist' })}
-              />
-            </div>
-          </div>
+          <LongPressButton variant="outline" onLongPress={onCancel} pressDuration={1200} className="h-11 shrink-0 text-xs">
+            <X className="w-4 h-4 mr-1" />
+            Hold to Cancel
+          </LongPressButton>
+        </section>
 
-          {/* Steal/Block grouped - less common */}
-          <div className="grid grid-cols-2 gap-2">
-            <StatButton 
-              label="Steal" 
-              icon={Shield}
-              count={currentStats.steals}
-              variant="primary"
-              emphasis="secondary"
-              onPress={() => recordStat({ type: 'steals', value: 1, label: 'Steal' })}
-            />
-            <StatButton 
-              label="Block" 
-              icon={HandMetal}
-              count={currentStats.blocks}
-              variant="primary"
-              emphasis="secondary"
-              onPress={() => recordStat({ type: 'blocks', value: 1, label: 'Block' })}
-            />
-          </div>
-
-          {/* Negative stats */}
-          <div className="grid grid-cols-2 gap-2">
-            <StatButton 
-              label="TO" 
-              icon={AlertCircle}
-              count={currentStats.turnovers}
-              variant="warning"
-              emphasis="secondary"
-              onPress={() => recordStat({ type: 'turnovers', value: 1, label: 'Turnover' })}
-            />
-            <StatButton 
-              label={totalStats.fouls >= 5 ? "Fouled Out!" : totalStats.fouls >= 4 ? `Foul (${totalStats.fouls})` : "Foul"} 
-              icon={UserX}
+        {/* Everything else */}
+        <section aria-label="Other stats" className="flex min-h-0 flex-col gap-1.5 overflow-y-auto landscape:order-3">
+          <div className="grid grid-cols-2 gap-1.5">
+            <StatButton label="DREB" count={currentStats.defensiveRebounds} variant="primary" emphasis="primary"
+              onPress={() => recordStat({ type: 'defensiveRebounds', value: 1, label: 'Def. Rebound' })} />
+            <StatButton label="OREB" count={currentStats.offensiveRebounds} variant="success" emphasis="secondary"
+              onPress={() => recordStat({ type: 'offensiveRebounds', value: 1, label: 'Off. Rebound' })} />
+            <StatButton label="AST" count={currentStats.assists} variant="primary" emphasis="primary"
+              onPress={() => recordStat({ type: 'assists', value: 1, label: 'Assist' })} />
+            <StatButton label="STL" count={currentStats.steals} variant="primary" emphasis="secondary"
+              onPress={() => recordStat({ type: 'steals', value: 1, label: 'Steal' })} />
+            <StatButton label="BLK" count={currentStats.blocks} variant="primary" emphasis="secondary"
+              onPress={() => recordStat({ type: 'blocks', value: 1, label: 'Block' })} />
+            <StatButton label="TO" count={currentStats.turnovers} variant="warning" emphasis="secondary"
+              onPress={() => recordStat({ type: 'turnovers', value: 1, label: 'Turnover' })} />
+            <StatButton
+              label={totalStats.fouls >= 5 ? 'Out' : 'PF'}
+              ariaLabel="Personal foul"
               count={currentStats.fouls}
               variant="danger"
-              emphasis={totalStats.fouls >= 4 ? "primary" : "secondary"}
+              emphasis={totalStats.fouls >= 4 ? 'primary' : 'secondary'}
+              fullWidth
               onPress={() => recordStat({ type: 'fouls', value: 1, label: 'Personal Foul' })}
-              className={cn(
-                totalStats.fouls >= 4 && "ring-2 ring-red-500/50 shadow-red-500/20 shadow-lg",
-                totalStats.fouls >= 5 && "ring-red-500 animate-pulse"
-              )}
+              className={cn(totalStats.fouls >= 4 && 'ring-2 ring-red-500/50', totalStats.fouls >= 5 && 'ring-red-500 animate-pulse')}
             />
           </div>
-        </div>
-      </div>
-
-      {/* Save Footer - Long-press cancel protection */}
-      <div className="sticky bottom-0 bg-card border-t border-border p-3 flex gap-2">
-        <LongPressButton 
-          variant="outline" 
-          onLongPress={onCancel} 
-          pressDuration={1200}
-          className="flex-1 h-10"
-        >
-          <X className="w-4 h-4 mr-1" />
-          Hold to Cancel
-        </LongPressButton>
-        <Button onClick={handleSaveClick} disabled={isSaving} className="flex-1 h-10 gradient-primary">
-          <Save className="w-4 h-4 mr-1" />
-          {isSaving ? 'Saving...' : 'Save'}
-        </Button>
-      </div>
+          <Button onClick={handleSaveClick} disabled={isSaving} className="mt-auto h-11 shrink-0 gradient-primary">
+            <Save className="w-4 h-4 mr-1" />
+            {isSaving ? 'Saving...' : 'Save'}
+          </Button>
+        </section>
+      </main>
 
       {/* Cancel Confirmation Dialog */}
       <AlertDialog open={showCancelConfirm} onOpenChange={setShowCancelConfirm}>
@@ -1492,9 +1306,9 @@ export function LiveStatCapture({
       <AlertDialog open={!!editingStat} onOpenChange={(open) => !open && setEditingStat(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Edit {editingStat?.label}</AlertDialogTitle>
+            <AlertDialogTitle>Edit {editingStat?.label} ({currentHalf === 1 ? '1st' : '2nd'} half)</AlertDialogTitle>
             <AlertDialogDescription>
-              Enter the correct value for this stat.
+              Enter the correct value for this half. Shots on the chart stay where they are.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="py-4">
@@ -1622,9 +1436,10 @@ interface StatButtonProps {
   onPress: () => void;
   fullWidth?: boolean;
   className?: string;
+  ariaLabel?: string;
 }
 
-function StatButton({ label, icon: Icon, count, variant, emphasis = 'primary', onPress, fullWidth, className }: StatButtonProps) {
+function StatButton({ label, icon: Icon, count, variant, emphasis = 'primary', onPress, fullWidth, className, ariaLabel }: StatButtonProps) {
   // Primary emphasis = brighter, stronger; Secondary = muted
   const isPrimary = emphasis === 'primary';
   
@@ -1645,9 +1460,11 @@ function StatButton({ label, icon: Icon, count, variant, emphasis = 'primary', o
 
   return (
     <button
+      type="button"
       onClick={onPress}
+      aria-label={ariaLabel ? (count !== undefined ? `${ariaLabel} ${count}` : ariaLabel) : undefined}
       className={cn(
-        'py-3 px-3 rounded-lg border font-semibold transition-all duration-100',
+        'py-2 px-2 rounded-lg border font-semibold transition-all duration-100',
         'flex items-center justify-center gap-1.5',
         'touch-manipulation select-none',
         'min-h-[44px]', // Maintain accessible tap target

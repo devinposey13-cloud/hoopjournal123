@@ -43,6 +43,13 @@
       "when": 1797486076208,
       "tag": "0005_courtside_athlete_invites",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797488062903,
+      "tag": "0006_games_shot_chart",
+      "breakpoints": true
     }
   ]
 }

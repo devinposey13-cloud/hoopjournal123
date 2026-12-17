@@ -275,6 +275,7 @@ export function LogSection({
         offensiveRebounds: halfData?.total.offensiveRebounds ?? stats.offensiveRebounds,
         defensiveRebounds: halfData?.total.defensiveRebounds ?? stats.defensiveRebounds,
         gamePhotoUrl: halfData?.gamePhotoUrl,
+        shotChart: halfData?.shotChart,
         teamId: quickCaptureTeamId,
         scheduledGameId: quickCaptureScheduledGameId,
       };

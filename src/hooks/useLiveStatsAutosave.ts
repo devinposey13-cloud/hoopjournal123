@@ -24,6 +24,8 @@ interface StatAction {
   value: number;
   label: string;
   half: 1 | 2;
+  /** Where the shot was taken, only when the player tapped the court for it. */
+  shot?: { id: string; x: number; y: number };
 }
 
 interface TeamScore {

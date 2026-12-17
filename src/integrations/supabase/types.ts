@@ -677,6 +677,7 @@ export type Database = {
           rebounds: number
           scheduled_game_id: string | null
           season_id: string | null
+          shot_chart: Json | null
           steals: number
           team_id: string | null
           three_pt_attempted: number
@@ -710,6 +711,7 @@ export type Database = {
           rebounds?: number
           scheduled_game_id?: string | null
           season_id?: string | null
+          shot_chart?: Json | null
           steals?: number
           team_id?: string | null
           three_pt_attempted?: number
@@ -743,6 +745,7 @@ export type Database = {
           rebounds?: number
           scheduled_game_id?: string | null
           season_id?: string | null
+          shot_chart?: Json | null
           steals?: number
           team_id?: string | null
           three_pt_attempted?: number
@@ -2607,6 +2610,7 @@ export type Database = {
         Returns: boolean
       }
       hj_courtside: { Args: { action: string; arg?: Json }; Returns: Json }
+      hj_valid_shot_chart: { Args: { chart: Json }; Returns: boolean }
       plan_overrides_sensitive_unchanged: {
         Args: {
           _new_admin_override_plan: string
