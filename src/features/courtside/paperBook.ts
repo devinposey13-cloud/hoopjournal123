@@ -9,9 +9,9 @@ export type PaperBookGame = {
   team: string; opponent: string; date?: string; period?: number; done?: boolean;
   opponentScore?: number; timeoutTracking?: boolean; players?: Player[]; visitors?: Player[]; events?: Play[];
 };
-type Mark = { total: number; symbol: string; q: number };
-type Row = Player & { cells: string[][]; pf: number; twos: number; threes: number; ftm: number; fta: number; pts: number };
-type Side = { name: string; rows: Row[]; scores: number[]; fouls: number[]; marks: Mark[]; score: number; unknown: number; adjustments: string[]; timeouts: number[] };
+type ScoringMark = "2" | "3" | "ft-made" | "ft-missed";
+type Row = Player & { cells: ScoringMark[][]; pf: number; twos: number; threes: number; ftm: number; fta: number; pts: number };
+type Side = { name: string; rows: Row[]; scores: number[]; fouls: number[]; score: number; unknown: number; adjustments: string[]; timeouts: number[] };
 const safeText = (value: unknown, limit = 90) => typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, limit) : "";
 const integer = (v: unknown, min: number, max: number, fallback = 0) => typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : fallback;
 const periodName = (q: number) => q <= 4 ? `Q${q}` : `OT${q - 4}`;
@@ -27,16 +27,16 @@ export function buildPaperBook(data: PaperBookGame) {
       const id = safeText(p?.id, 110);
       if(id && !rows.some(row=>row.id===id)) rows.push(newRow({id,name:safeText(p.name)||"Unidentified",num:safeText(p.num,12)||"?"}));
     }
-    return {name:safeText(name)||fallback,rows,scores:Array(periodCount).fill(0),fouls:Array(periodCount).fill(0),marks:[],score:0,unknown:0,adjustments:[],timeouts:Array(periodCount).fill(0)};
+    return {name:safeText(name)||fallback,rows,scores:Array(periodCount).fill(0),fouls:Array(periodCount).fill(0),score:0,unknown:0,adjustments:[],timeouts:Array(periodCount).fill(0)};
   }
   const home=side(data.team,data.players,"Your team"),away=side(data.opponent,data.visitors,"Opponent");
   function playerPlay(s: Side, e: Play, q: number) {
-    let pts=0, symbol="", mark="";
-    if (e.k==="shot" && e.m===true && (e.v===2 || e.v===3)) {pts=e.v;symbol=String(pts);mark=pts===2?"X":"3";}
-    else if (e.k==="FT+") {pts=1;symbol="1";mark="/";}
-    else if (e.k==="FT-") symbol="0";
+    let pts=0, symbol: ScoringMark | undefined;
+    if(e.k==="shot" && e.m===true && (e.v===2 || e.v===3)) {pts=e.v;symbol=e.v===2?"2":"3";}
+    else if(e.k==="FT+") {pts=1;symbol="ft-made";}
+    else if(e.k==="FT-") symbol="ft-missed";
     if(e.k==="PF")s.fouls[q-1]++;
-    if(!symbol && e.k!=="PF") return {pts,mark};
+    if(!symbol && e.k!=="PF") return pts;
     const id=safeText(e.p,110) || "(unknown)";
     let row=s.rows.find(p=>p.id===id);
     if(!row){row=newRow({id,name:"Unidentified",num:"?"});s.rows.push(row);}
@@ -45,18 +45,16 @@ export function buildPaperBook(data: PaperBookGame) {
     if(e.k==="PF")row.pf++;
     if(symbol==="2")row.twos++;
     if(symbol==="3")row.threes++;
-    if(symbol==="1")row.ftm++;
-    if(symbol==="1"||symbol==="0")row.fta++;
-    return {pts,mark};
+    if(symbol==="ft-made")row.ftm++;
+    if(symbol==="ft-made"||symbol==="ft-missed")row.fta++;
+    return pts;
   }
-  function score(s: Side,q:number,pts:number,mark:string){
+  function score(s: Side,q:number,pts:number){
     if(!pts)return;
     s.scores[q-1]+=pts;
     s.score+=pts;
-    if(pts>0 && s.score>0) s.marks.push({total:s.score,symbol:mark,q});
     if(pts<0) {
       s.adjustments.push(`${periodName(q)}: ${pts} (running score ${s.score})`);
-      s.marks=s.marks.filter(m=>m.total<=s.score);
     }
   }
   for(const e of events){
@@ -65,16 +63,16 @@ export function buildPaperBook(data: PaperBookGame) {
       if(e.side==="home"||e.side==="away")(e.side==="home"?home:away).timeouts[q-1]++;
       continue;
     }
-    if(e.k!=="opp"){const x=playerPlay(home,e,q);score(home,q,x.pts,x.mark);continue;}
-    const detail=e.detail && typeof e.detail==="object"?playerPlay(away,e.detail,q):{pts:0,mark:""};
-    const n=integer(e.d,-999,999,detail.pts);
-    const matched=n===detail.pts && detail.mark;
-    if(n>0 && !matched)away.unknown+=n;
-    score(away,q,n,matched||"?");
+    if(e.k!=="opp"){score(home,q,playerPlay(home,e,q));continue;}
+    const shotPoints=e.detail && typeof e.detail==="object"?playerPlay(away,e.detail,q):0;
+    const n=integer(e.d,-999,999,shotPoints);
+    if(n>0 && n!==shotPoints)away.unknown+=n;
+    score(away,q,n);
   }
   const official=integer(data.opponentScore,0,999,away.score);
   const reconcile=official-away.score;
-  return {date:safeText(data.date),timeoutsTracked:data.timeoutTracking===true||events.some(e=>e.k==="TIMEOUT"),done:data.done===true,periods:Array.from({length:periodCount},(_,i)=>periodName(i+1)),home,away,official,reconcile};
+  const runningCells=(total:number)=>Array.from({length:Math.max(0,total)},(_,i)=>i+1);
+  return {running:{home:runningCells(home.score),away:runningCells(official)},date:safeText(data.date),timeoutsTracked:data.timeoutTracking===true||events.some(e=>e.k==="TIMEOUT"),done:data.done===true,periods:Array.from({length:periodCount},(_,i)=>periodName(i+1)),home,away,official,reconcile};
 }
 
 const trim = (doc:jsPDF, value:string, width:number) => {
@@ -133,20 +131,19 @@ export async function createPaperBookPdf(data: PaperBookGame) {
   }
   function running(y:number,s:Side){
     y=sectionTitle(y,"RUNNING SCORE");
-    const columns=28,width=w/columns,max=Math.max(112,s.score,...s.marks.map(m=>m.total));
+    const columns=28,width=w/columns,marked=s===book.away?book.running.away:book.running.home,max=Math.max(112,marked.length);
     const limit=Math.min(280,Math.ceil(max/columns)*columns);
-    const marks=new Map(s.marks.map(m=>[m.total,m.symbol]));
+
     border();
     for(let start=1;start<=limit;start+=columns){
       for(let i=0;i<columns;i++){
-        const n=start+i,at=x+i*width,k=marks.get(n);
+        const n=start+i,at=x+i*width,k=n<=marked.length;
         if(k){doc.setFillColor(227,239,231);doc.rect(at,y,width,7.5,"FD");}else doc.rect(at,y,width,7.5);
         doc.setFontSize(6);doc.text(String(n),at+1,y+2.5);
-        if(k==="3"){doc.setFillColor(24,44,38);doc.circle(at+width/2,y+5.2,.85,"F");}
-        else if(k){doc.setFont("helvetica","bold");doc.setFontSize(9);doc.text(k,at+width/2,y+6.6,{align:"center"});doc.setFont("helvetica","normal");}
+        if(k){doc.setFillColor(0,0,0);doc.circle(at+width/2,y+5.2,.77,"F");}
       }y+=7.5;
     }
-    y=paragraph("Running score: / = free throw, X = 2-point field goal, solid dot = 3-pointer, ? = score without a logged shot type.",y+4);
+    y=paragraph("Running score: each marked box is one point. Read across from 1 to the current score.",y+4);
     if(max>limit)y=paragraph("Running score grid stops at 280; use the period totals for higher scores.",y);
     if(s.unknown)y=paragraph(`${s.unknown} points were logged without player detail. The scoreboard and player totals may differ.`,y);
     if(s.adjustments.length)y=paragraph("Score corrections (check the play log before copying): "+s.adjustments.slice(0,6).join("; ")+(s.adjustments.length>6?"; additional corrections in play log.":"."),y);
@@ -162,15 +159,38 @@ export async function createPaperBookPdf(data: PaperBookGame) {
     if(!book.timeoutsTracked)y=paragraph("This game predates timeout tracking. Add timeouts from the original book if available.",y);
     const widths=[11,38,...book.periods.map(()=> (w-101)/book.periods.length),9,10,10,13,10];
     const labels=["No.","Player",...book.periods,"PF","2s","3s","FT","PTS"];
-    function playerHeader(){y=sectionTitle(y,"PLAYER SCOREBOOK  |  1 = FT made, 0 = FT missed, 2/3 = made baskets, + = see play log");row(y,widths,labels,5,true);y+=5;}
-    if(y+14>bottom){doc.addPage();y=heading(s,"(continued)");}
+    function freeThrow(x:number,y:number,made:boolean){
+      doc.setDrawColor(0);doc.setFillColor(0,0,0);doc.setLineWidth(.26);
+      doc.circle(x,y,.72,made?"F":"S");
+    }
+    function playerHeader(){
+      y=sectionTitle(y,"PLAYER SCOREBOOK");
+      freeThrow(x+1,y+1,true);doc.text("FT made",x+3,y+2);
+      freeThrow(x+24,y+1,false);doc.text("FT missed",x+26,y+2);
+      doc.text("2/3 = made baskets     + = see play log",x+53,y+2);
+      y+=4;row(y,widths,labels,5,true);y+=5;
+    }
+    if(y+18>bottom){doc.addPage();y=heading(s,"(continued)");}
     playerHeader();
+    const pitch=3.25;
+    const across=Math.max(1,Math.floor((widths[2]-2)/pitch));
     for(const p of s.rows){
-      const values=[p.num,p.name,...p.cells.map(c=>c.length>32?c.slice(0,32).join(" ")+" +":c.join(" ")),String(p.pf),String(p.twos),String(p.threes),p.ftm+"/"+p.fta,String(p.pts)];
+      const marks=p.cells.map(c=>c.length>32?[...c.slice(0,32),"+" as const]:c);
+      const values=[p.num,p.name,...marks.map(()=>""),String(p.pf),String(p.twos),String(p.threes),p.ftm+"/"+p.fta,String(p.pts)];
       doc.setFontSize(8);
-      const size=Math.max(6,...values.map((v,i)=>doc.splitTextToSize(v,widths[i]-2).length*3.25+1.6));
+      const size=Math.max(6,...values.map((v,i)=>doc.splitTextToSize(v,widths[i]-2).length*pitch+1.6),...marks.map(c=>Math.ceil(c.length/across)*pitch+1.6));
       if(y+size>bottom){doc.addPage();y=heading(s,"(continued)");playerHeader();}
-      row(y,widths,values,size);y+=size;
+      row(y,widths,values,size);
+      let at=x+widths[0]+widths[1];
+      for(const [q,cell] of marks.entries()){
+        cell.forEach((mark,i)=>{
+          const cx=at+1.6+(i%across)*pitch, cy=y+2.55+Math.floor(i/across)*pitch;
+          if(mark==="ft-made"||mark==="ft-missed")freeThrow(cx,cy,mark==="ft-made");
+          else doc.text(mark,cx,cy+.85,{align:"center"});
+        });
+        at+=widths[q+2];
+      }
+      y+=size;
     }
     if(!s.rows.length)y=paragraph("No player detail recorded for this side.",y+4);
     for(let slots=s.rows.length;slots<12 && y+6<=bottom;slots++){
