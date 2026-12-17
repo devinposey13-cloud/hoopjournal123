@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
 
 export default {
   darkMode: ["class"],
@@ -13,10 +14,6 @@ export default {
       },
     },
     extend: {
-      screens: {
-        // A phone held sideways: much wider than tall.
-        widescreen: { raw: "(min-aspect-ratio: 2/1)" },
-      },
       fontFamily: {
         sans: ['Helvetica Neue', 'Arial', 'sans-serif'],
       },
@@ -176,5 +173,10 @@ export default {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [
+    require("tailwindcss-animate"),
+    // A phone held sideways: much wider than tall. A variant, not a screen: a raw
+    // screen switches off every min-[..] and max-[..] class in the app.
+    plugin(({ addVariant }) => addVariant("widescreen", "@media (min-aspect-ratio: 2/1)")),
+  ],
 } satisfies Config;

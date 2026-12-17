@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { COURT, spotFromPoint, validSpot } from '@/lib/shotChart';
 
@@ -11,12 +11,18 @@ interface ShotCourtProps {
   /** Leave out for a chart that is only looked at. */
   onPlace?: (spot: { x: number; y: number }) => void;
   className?: string;
+  /** Drawn under the court lines, such as a tint per zone. */
+  underlay?: ReactNode;
+  /** Drawn over the court lines, such as a label per zone. */
+  children?: ReactNode;
+  /** What a screen reader hears for a chart that is only looked at. */
+  label?: string;
 }
 
 const STEP = 0.04;
 
 /** The same half-court Courtside draws, in My Game's colours. */
-export function ShotCourt({ shots, pending, onPlace, className }: ShotCourtProps) {
+export function ShotCourt({ shots, pending, onPlace, className, underlay, children, label }: ShotCourtProps) {
   const ref = useRef<SVGSVGElement>(null);
   const line = 'hsl(var(--muted-foreground))';
 
@@ -38,7 +44,7 @@ export function ShotCourt({ shots, pending, onPlace, className }: ShotCourtProps
       role={onPlace ? 'application' : 'img'}
       aria-label={onPlace
         ? 'Shot chart. Tap where the shot was taken, or use the arrow keys, then choose Made or Miss.'
-        : `Shot chart with ${shots.length} located ${shots.length === 1 ? 'shot' : 'shots'}`}
+        : label ?? `Shot chart with ${shots.length} located ${shots.length === 1 ? 'shot' : 'shots'}`}
       tabIndex={onPlace ? 0 : undefined}
       onKeyDown={move}
       onClick={onPlace ? (e) => {
@@ -60,6 +66,7 @@ export function ShotCourt({ shots, pending, onPlace, className }: ShotCourtProps
     >
       <rect data-court-area width={COURT.w} height={COURT.h} fill="hsl(var(--card))" />
       <rect x="190" width="120" height="190" fill="hsl(var(--muted))" />
+      {underlay}
       <g fill="none" stroke={line} strokeWidth="2.4" opacity=".8">
         <rect x="1" y="1" width={COURT.w - 2} height={COURT.h - 2} />
         <rect x="190" y="0" width="120" height="190" />
@@ -76,6 +83,7 @@ export function ShotCourt({ shots, pending, onPlace, className }: ShotCourtProps
           ? <circle key={s.id} data-shot="made" cx={x} cy={y} r="9" fill="#22c55e" stroke="hsl(var(--background))" strokeWidth="2.5" />
           : <path key={s.id} data-shot="missed" d={`M${x - 8} ${y - 8}L${x + 8} ${y + 8}M${x + 8} ${y - 8}L${x - 8} ${y + 8}`} stroke="#f87171" strokeWidth="4" strokeLinecap="round" />;
       })}
+      {children}
       {pending && validSpot(pending) && (
         <g data-shot="pending">
           <circle cx={pending.x * COURT.w} cy={pending.y * COURT.h} r="13" fill="none" stroke="#facc15" strokeWidth="4" strokeDasharray="6 4" />

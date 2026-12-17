@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { BarChart3, Trophy, GitBranch, Activity, Users, X } from 'lucide-react';
+import { BarChart3, Trophy, GitBranch, Activity, Users, X, Target } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
@@ -8,9 +9,11 @@ import { SeasonOverview } from '@/components/stats/SeasonOverview';
 import { CareerHighs } from '@/components/stats/CareerHighs';
 import { StatsSplits } from '@/components/stats/StatsSplits';
 import { AdvancedStats } from '@/components/stats/AdvancedStats';
+import { ShotAnalytics } from '@/components/stats/ShotAnalytics';
 import type { GameStats, SeasonStats, PlayerTeam } from '@/types/basketball';
 
-export type StatsSubTab = 'overview' | 'highs' | 'splits' | 'efficiency';
+export type StatsSubTab = 'overview' | 'highs' | 'splits' | 'efficiency' | 'shots';
+const subTabs: StatsSubTab[] = ['overview', 'highs', 'splits', 'efficiency', 'shots'];
 
 interface StatisticsPageProps {
   games: GameStats[];
@@ -19,7 +22,16 @@ interface StatisticsPageProps {
 }
 
 export function StatisticsPage({ games, seasonStats, teams }: StatisticsPageProps) {
-  const [activeSubTab, setActiveSubTab] = useState<StatsSubTab>('overview');
+  // The open view is part of the address, so a reload or Back returns to it.
+  const [params, setParams] = useSearchParams();
+  const activeSubTab = subTabs.find((t) => t === params.get('view')) ?? 'overview';
+  const setActiveSubTab = (view: StatsSubTab) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (view === 'overview') next.delete('view');
+      else next.set('view', view);
+      return next;
+    });
   const [teamFilter, setTeamFilter] = useState<string>('all');
 
   // Filter games by team
@@ -142,7 +154,7 @@ export function StatisticsPage({ games, seasonStats, teams }: StatisticsPageProp
 
       {/* Sub-Tabs */}
       <Tabs value={activeSubTab} onValueChange={(v) => setActiveSubTab(v as StatsSubTab)}>
-        <TabsList className="grid grid-cols-4 w-full max-w-lg">
+        <TabsList className="grid grid-cols-5 w-full max-w-xl">
           <TabsTrigger value="overview" className="gap-2">
             <BarChart3 className="h-4 w-4" />
             <span className="hidden sm:inline">Overview</span>
@@ -158,6 +170,10 @@ export function StatisticsPage({ games, seasonStats, teams }: StatisticsPageProp
           <TabsTrigger value="efficiency" className="gap-2">
             <Activity className="h-4 w-4" />
             <span className="hidden sm:inline">Advanced</span>
+          </TabsTrigger>
+          <TabsTrigger value="shots" className="gap-2" aria-label="Shots">
+            <Target className="h-4 w-4" />
+            <span className="hidden sm:inline">Shots</span>
           </TabsTrigger>
         </TabsList>
 
@@ -183,6 +199,10 @@ export function StatisticsPage({ games, seasonStats, teams }: StatisticsPageProp
 
             <TabsContent value="efficiency" className="mt-6">
               <AdvancedStats games={filteredGames} />
+            </TabsContent>
+
+            <TabsContent value="shots" className="mt-6">
+              <ShotAnalytics games={filteredGames} />
             </TabsContent>
           </motion.div>
         </AnimatePresence>

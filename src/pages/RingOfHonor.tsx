@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { MY_GAME } from '@/features/courtside/modePreference';
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '@/integrations/supabase/client';
 import { Crown, Trophy, Star, ChevronLeft } from 'lucide-react';
@@ -103,7 +104,7 @@ export default function RingOfHonor() {
         <div className="mb-8">
           <Button
             variant="ghost"
-            onClick={() => navigate('/')}
+            onClick={() => navigate(MY_GAME)}
             className="mb-4"
           >
             <ChevronLeft className="w-4 h-4 mr-2" />

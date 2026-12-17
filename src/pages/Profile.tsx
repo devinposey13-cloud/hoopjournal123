@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { MY_GAME } from '@/features/courtside/modePreference';
 import { useAuth } from '@/hooks/useAuth';
 import { useCloudData } from '@/hooks/useCloudData';
 import { useAdmin } from '@/hooks/useAdmin';
@@ -70,14 +71,14 @@ export default function Profile() {
   // Handle tab change from navigation
   const handleTabChange = (tab: Tab) => {
     if (tab === 'dashboard') {
-      navigate('/');
+      navigate(MY_GAME);
     } else if (tab === 'games') {
       navigate('/log/history');
     } else if (tab === 'stats') {
       navigate('/progress/overview');
     } else {
       // Coach, Settings and the other tabs live on the dashboard page
-      navigate('/', { state: { tab } });
+      navigate(MY_GAME, { state: { tab } });
     }
   };
 

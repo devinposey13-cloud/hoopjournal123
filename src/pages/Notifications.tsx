@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { MY_GAME } from '@/features/courtside/modePreference';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useAdmin } from '@/hooks/useAdmin';
@@ -101,10 +102,10 @@ export default function Notifications() {
   };
 
   const handleTabChange = (tab: Tab) => {
-    if (tab === 'dashboard') navigate('/');
+    if (tab === 'dashboard') navigate(MY_GAME);
     else if (tab === 'games' || tab === 'log') navigate('/log/history');
     else if (tab === 'stats') navigate('/progress/overview');
-    else navigate('/', { state: { tab } });
+    else navigate(MY_GAME, { state: { tab } });
   };
 
   if (!authLoading && !user) {

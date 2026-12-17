@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { Gamepad2, Settings, Shield, CalendarRange, UserCircle, LogOut, UserPlus, HelpCircle, Zap } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { ModeSwitch } from '@/features/courtside/Modes';
+import { MY_GAME } from '@/features/courtside/modePreference';
 import { linkish, strip, tab, tabs, type, wrap } from '@/features/courtside/ui';
 import { MoreMenu } from './MoreMenu';
 import { HoopJournalBrand } from '@/components/HoopJournalBrand';
@@ -43,7 +44,7 @@ interface NavigationProps {
 
 // The menu row, in the same order on every screen size. Log and Progress have their own addresses.
 const primaryTabs: { id: Tab; label: string; route?: string }[] = [
-  { id: 'dashboard', label: 'Dashboard', route: '/' },
+  { id: 'dashboard', label: 'Dashboard', route: MY_GAME },
   { id: 'log', label: 'Log', route: '/log/history' },
   { id: 'progress', label: 'Progress', route: '/progress/overview' },
   { id: 'coach', label: 'Coach' },
@@ -118,8 +119,10 @@ export function Navigation({
   const displayActiveTab = isLogRoute ? 'log' : isProgressRoute ? 'progress' : getDisplayTab(activeTab);
 
   const handleTabClick = (tab: typeof primaryTabs[0]) => {
-    // Always update the active tab state first
-    onTabChange(getActualTab(tab.id));
+    // The dashboard page keeps its tabs in its own state. Every other page changes
+    // address below, and telling it too would add the same address to history twice,
+    // so Back would need two presses.
+    if (!tab.route || location.pathname === '/') onTabChange(getActualTab(tab.id));
     // Scroll to top on every tab switch (iOS WKWebView compatible)
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
     document.documentElement.scrollTop = 0;
@@ -301,7 +304,7 @@ export function Navigation({
   );
   const brand = (
     <span className="py-1.5">
-      <HoopJournalBrand />
+      <HoopJournalBrand to={MY_GAME} />
     </span>
   );
 

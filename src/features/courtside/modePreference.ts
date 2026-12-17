@@ -1,6 +1,9 @@
 export type Mode = "player" | "courtside";
 export type ModePreference = { home: Mode; player: boolean; courtside: boolean };
 export const MODE_METADATA_KEY = "hoop_journal_modes_v1";
+// The My Game dashboard's own address. "/" alone means "my starting mode", which is
+// Courtside for some accounts, so every link that stays inside My Game uses this one.
+export const MY_GAME = "/?mode=player";
 
 export function readModePreference(metadata: Record<string, unknown> | undefined): ModePreference | null {
   const value = metadata?.[MODE_METADATA_KEY];

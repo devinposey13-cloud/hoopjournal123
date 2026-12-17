@@ -1,3 +1,4 @@
+import { parseChart } from '@/lib/shotChart';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
@@ -152,6 +153,7 @@ export function useCloudData() {
         teamId: g.team_id || undefined,
         teamName: (g.player_teams as any)?.name || undefined,
         scheduledGameId: (g as any).scheduled_game_id || undefined,
+        shotChart: parseChart((g as any).shot_chart),
       })) || []);
 
       // Fetch scheduled games (filtered by profile and season) with team info
@@ -553,6 +555,7 @@ export function useCloudData() {
         isWin: data.is_win,
         teamId: data.team_id || undefined,
         teamName: (data.player_teams as any)?.name || game.teamName,
+        shotChart: parseChart((data as any).shot_chart),
       };
 
       setGames(prev => [newGame, ...prev]);

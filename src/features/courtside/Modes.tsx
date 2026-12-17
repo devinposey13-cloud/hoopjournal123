@@ -3,7 +3,7 @@ import { UserRound, ClipboardList } from "lucide-react";
 import { HoopJournalBrand } from "@/components/HoopJournalBrand";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { MODE_METADATA_KEY, startMode, type Mode, type ModePreference } from "./modePreference";
+import { MODE_METADATA_KEY, MY_GAME, startMode, type Mode, type ModePreference } from "./modePreference";
 
 
 const options = [
@@ -11,7 +11,7 @@ const options = [
     mode: "player" as const,
     name: "My Game",
     tryLabel: "Try My Game",
-    to: "/?mode=player",
+    to: MY_GAME,
     Icon: UserRound,
     detail: "Track my stats",
   },

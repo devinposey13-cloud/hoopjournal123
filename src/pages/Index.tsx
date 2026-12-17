@@ -3,7 +3,7 @@ import { Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { AnimatePresence } from 'framer-motion';
 import { ModeChooser, ModeSwitch, TryMode } from '@/features/courtside/Modes';
-import { chooseHomeMode, readModePreference } from '@/features/courtside/modePreference';
+import { chooseHomeMode, MY_GAME, readModePreference } from '@/features/courtside/modePreference';
 import { readTeamLink } from '@/features/courtside/teamLinks';
 import { VerifiedStats } from '@/features/courtside/VerifiedStats';
 import { Navigation, Tab } from '@/components/Navigation';
@@ -214,14 +214,14 @@ export default function Index() {
 
     // Auto-open live stats when navigating from onboarding finish
     if (state?.openLiveStats) {
-      navigate('/', { replace: true, state: {} });
+      navigate(MY_GAME, { replace: true, state: {} });
       setTimeout(() => {
         setShowQuickLiveStatsDialog(true);
       }, 300);
     }
     if (state?.tab) {
       setActiveTab(state.tab);
-      navigate('/', { replace: true, state: {} });
+      navigate(MY_GAME, { replace: true, state: {} });
     }
   }, [location.state, navigate]);
 

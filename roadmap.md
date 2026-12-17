@@ -53,3 +53,12 @@
 - [x] Field goals only by tapping the court; the spot alone decides 2 or 3 (owner's choice); standalone 2PT/3PT Made/Miss buttons removed everywhere; FT Made/Miss kept.
 - [x] Checked with the made-up player at 844x390, 667x375, tablet and upright: made 2, missed 3, made 3, free throws, move/cancel/undo, rotation, save and reload.
 - [ ] Not accepted, merged or published: waiting on the owner's review.
+
+## Draft 6: My Game dashboard link, single logo, shot charts (this draft only)
+
+- [x] Dashboard link (menu and logo) and the back-to-dashboard buttons inside My Game stay in My Game for an account that starts in Courtside; Back returns in one press.
+- [x] One Hoop Journal logo on every My Game page at every screen size.
+- [x] Shots view in Progress → Stats: shot locations with made/missed, zone efficiency, hot spots, trend by game, one-game view, Season / Last 3 / 5 / 10.
+- [x] Checked with two made-up players on one account: 17 new tests, and a browser at desktop, tablet and phone size.
+- [ ] Not checked: recording a new game in Live Stats and then opening Shots (covered by tests and by reloading saved games only); a physical phone.
+- [ ] Not accepted, merged or published: waiting on the owner's review.

@@ -1,6 +1,7 @@
 import { forwardRef } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
+import { MY_GAME } from '@/features/courtside/modePreference';
 import { ArrowLeft, Trophy, Lock, Check, Star, Sparkles, Gift, Crown, Medal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -192,7 +193,7 @@ export default function Rewards() {
           <Button 
             variant="ghost" 
             size="icon" 
-            onClick={() => navigate('/')}
+            onClick={() => navigate(MY_GAME)}
             className="shrink-0"
           >
             <ArrowLeft className="w-5 h-5" />

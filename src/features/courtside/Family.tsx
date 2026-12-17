@@ -5,9 +5,11 @@ import { Frame } from "./Frame";
 import { rpc, type Feed } from "./cloud";
 import { button, field, heading, linkish, muted, wrap } from "./ui";
 
-// Where "Explore My Game" goes: the same address as the My Game tab. An account
+import { MY_GAME } from "./modePreference";
+
+// "Explore My Game" goes to the same address as the My Game tab. An account
 // that has not used My Game is asked there before anything is saved.
-export const MY_GAME = "/?mode=player";
+export { MY_GAME };
 
 // A team or one player shared with this account, view only. What arrives here was
 // already cut down on the server; this screen never widens it.

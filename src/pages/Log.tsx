@@ -1,4 +1,5 @@
 import { useParams, Navigate, useNavigate } from 'react-router-dom';
+import { MY_GAME } from '@/features/courtside/modePreference';
 import { LogSection, LogSubTab } from '@/components/LogSection';
 import { useCloudData } from '@/hooks/useCloudData';
 import { usePlayerTeams } from '@/hooks/usePlayerTeams';
@@ -47,10 +48,10 @@ export default function Log() {
     } else if (tab === 'stats') {
       navigate('/progress/overview');
     } else if (tab === 'dashboard') {
-      navigate('/');
+      navigate(MY_GAME);
     } else {
       // For coach, settings, etc. navigate to Index with tab state
-      navigate('/', { state: { tab } });
+      navigate(MY_GAME, { state: { tab } });
     }
   };
 

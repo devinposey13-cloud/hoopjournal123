@@ -1,4 +1,5 @@
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { MY_GAME } from '@/features/courtside/modePreference';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -660,7 +661,7 @@ export default function GameDetail() {
       <div className="min-h-screen bg-background">
         <div className="container mx-auto px-4 py-8">
           <div className="flex items-center gap-4 mb-8">
-            <Button variant="ghost" onClick={() => navigate('/', { replace: true })} className="gap-2">
+            <Button variant="ghost" onClick={() => navigate(MY_GAME, { replace: true })} className="gap-2">
               <LayoutDashboard className="w-4 h-4" />
               Dashboard
             </Button>
@@ -902,7 +903,7 @@ export default function GameDetail() {
                   onClick={async () => {
                     await deleteScheduledGame(scheduledGame.id);
                     toast.success('Game deleted');
-                    navigate('/');
+                    navigate(MY_GAME);
                   }}
                 >
                   Delete
@@ -919,7 +920,7 @@ export default function GameDetail() {
     return (
       <div className="min-h-screen bg-background">
         <div className="container mx-auto px-4 py-8">
-          <Button variant="ghost" onClick={() => navigate('/', { replace: true })} className="mb-6 gap-2">
+          <Button variant="ghost" onClick={() => navigate(MY_GAME, { replace: true })} className="mb-6 gap-2">
             <LayoutDashboard className="w-4 h-4" />
             Dashboard
           </Button>
@@ -929,7 +930,7 @@ export default function GameDetail() {
             <p className="text-muted-foreground mb-6">
               This game may not have been recorded yet. Log your stats after playing!
             </p>
-            <Link to="/">
+            <Link to={MY_GAME}>
               <Button>Go to Dashboard</Button>
             </Link>
           </div>
@@ -950,7 +951,7 @@ export default function GameDetail() {
       <div className="container mx-auto px-4 py-8">
         {/* Header */}
         <div className="flex items-center gap-4 mb-8">
-          <Button variant="ghost" onClick={() => navigate('/', { replace: true })} className="gap-2">
+          <Button variant="ghost" onClick={() => navigate(MY_GAME, { replace: true })} className="gap-2">
             <LayoutDashboard className="w-4 h-4" />
             Dashboard
           </Button>

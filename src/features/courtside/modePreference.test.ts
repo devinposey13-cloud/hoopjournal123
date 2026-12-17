@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseHomeMode, MODE_METADATA_KEY, readModePreference, startMode } from "./modePreference";
+import { chooseHomeMode, MODE_METADATA_KEY, MY_GAME, readModePreference, startMode } from "./modePreference";
 
 const root = { search: "", hash: "", state: null };
 describe("account setup mode selection", () => {
@@ -24,6 +24,13 @@ describe("account setup mode selection", () => {
     const preference=startMode(startMode(null,"player"),"courtside");
     expect(readModePreference({[MODE_METADATA_KEY]:preference})).toEqual(preference);
     expect(readModePreference({[MODE_METADATA_KEY]:{home:"invalid"}})).toBeNull();
+  });
+  it("keeps the My Game dashboard link in My Game for an account that starts in Courtside", () => {
+    const preference=startMode(startMode(null,"courtside"),"player");
+    const link=new URL(MY_GAME,"https://app.test");
+    expect(link.pathname).toBe("/");
+    expect(chooseHomeMode({search:link.search,hash:link.hash,state:null},preference)).toBe("player");
+    expect(chooseHomeMode(root,preference)).toBe("courtside");
   });
   it("preserves Player action links once Player is enabled", () => {
     const preference=startMode(startMode(null,"courtside"),"player");

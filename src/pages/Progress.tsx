@@ -1,4 +1,5 @@
 import { useParams, Navigate, useNavigate } from 'react-router-dom';
+import { MY_GAME } from '@/features/courtside/modePreference';
 import { ProgressHub, ProgressSubTab } from '@/components/ProgressHub';
 import { useCloudData } from '@/hooks/useCloudData';
 import { usePlayerTeams } from '@/hooks/usePlayerTeams';
@@ -42,10 +43,10 @@ export default function Progress() {
     } else if (tab === 'games' || tab === 'log') {
       navigate('/log/history');
     } else if (tab === 'dashboard') {
-      navigate('/');
+      navigate(MY_GAME);
     } else {
       // For coach, settings, etc. navigate to Index with tab state
-      navigate('/', { state: { tab } });
+      navigate(MY_GAME, { state: { tab } });
     }
   };
 
