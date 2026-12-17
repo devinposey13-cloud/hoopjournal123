@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { AnimatePresence } from 'framer-motion';
-import { ModeSwitch } from '@/features/courtside/Modes';
+import { ModeChooser, ModeSwitch, TryMode } from '@/features/courtside/Modes';
+import { chooseHomeMode, readModePreference } from '@/features/courtside/modePreference';
 import { VerifiedStats } from '@/features/courtside/VerifiedStats';
 import { Navigation, Tab } from '@/components/Navigation';
 import { BroadcastNotifications } from '@/components/BroadcastNotifications';
@@ -244,7 +245,7 @@ export default function Index() {
 
   const determineFinalRoute = (): string => {
     if (isBootstrapLoading) return 'loading';
-    if (!user && isGuest) return 'guest_dashboard';
+    if (!user && isGuest && new URLSearchParams(location.search).get('signin') !== '1') return 'guest_dashboard';
     if (!user) return 'auth_form';
     if (isBlocked) return 'blocked';
     // isApproved === null means still resolving — treat as loading, not as rejected
@@ -254,7 +255,7 @@ export default function Index() {
   };
 
   const finalRoute = useMemo(determineFinalRoute, [
-    isBootstrapLoading, user, isGuest, isBlocked, isApproved, isAdmin, showOnboarding,
+    isBootstrapLoading, user, isGuest, isBlocked, isApproved, isAdmin, showOnboarding, location.search,
   ]);
 
   // ── Navigation lock ──
@@ -339,6 +340,10 @@ export default function Index() {
     return () => window.clearTimeout(timer);
   }, [isPostAuthReturn, activeRoute]);
 
+  const modePreference = readModePreference(user?.user_metadata);
+  const readyForMode = !!user && (activeRoute === 'dashboard' || activeRoute === 'onboarding');
+  const homeMode = readyForMode ? chooseHomeMode(location, modePreference) : null;
+
   // ── Single loading gate for ALL flows ──
   // Both post-auth and normal loads show a loading screen until every
   // data dependency resolves. No intermediate route screens are rendered.
@@ -395,7 +400,7 @@ export default function Index() {
   }
 
   if (activeRoute === 'auth_form') {
-    return <><ModeSwitch /><AuthForm /></>;
+    return <AuthForm />;
   }
 
   if (activeRoute === 'blocked') {
@@ -419,6 +424,10 @@ export default function Index() {
   if (activeRoute === 'pending_approval') {
     return <PendingApproval onRefresh={refetchApproval} />;
   }
+
+  if (homeMode === 'choose') return <ModeChooser />;
+  if (homeMode === 'try-player' && modePreference) return <div className="flex min-h-[100dvh] flex-col"><ModeSwitch /><TryMode mode="player" preference={modePreference} /></div>;
+  if (homeMode === 'courtside') return <Navigate replace to="/mode/courtside" />;
 
   // Show onboarding flow after intro
   const handleOnboardingComplete = async (data: OnboardingData, action?: OnboardingCompletionAction) => {

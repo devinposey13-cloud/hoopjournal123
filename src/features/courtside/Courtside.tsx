@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { AuthForm } from "@/components/AuthForm";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { useActiveProfile } from "@/hooks/useActiveProfile";
-import { ModeSwitch } from "./Modes";
+import { ModeSwitch, TryMode } from "./Modes";
+import { readModePreference } from "./modePreference";
 import { Frame } from "./Frame";
 import {
   importTeams,
@@ -18,51 +18,26 @@ import {
 
 export default function Courtside({ sample = false }: { sample?: boolean }) {
   const { user, loading } = useAuth();
-  useEffect(() => {
-    if (user)
-      try {
-        sessionStorage.removeItem("hj:courtside:login");
-      } catch {
-        /* optional */
-      }
-  }, [user]);
   const [full, setFull] = useState(false);
+  const preference = readModePreference(user?.user_metadata);
+  if (!sample && !loading && !user) return <Navigate replace to="/?signin=1" />;
+  if (!sample && !loading && user && !preference) return <Navigate replace to="/" />;
   return (
     <div className="flex h-[100dvh] flex-col bg-black text-white pt-[env(safe-area-inset-top)]">
-      {!full && <ModeSwitch court />}
+      {!full && !sample && user && <ModeSwitch court />}
       {sample ? (
         <>
           <div className="flex justify-between p-2 text-sm">
             <span>Fictional season · resets on exit</span>
-            <Link to="/mode/courtside">Exit sample</Link>
+            <Link to={user ? "/mode/courtside" : "/"}>Exit sample</Link>
           </div>
           <Frame mode="sample" immersive={setFull} />
         </>
       ) : loading ? (
         <p>Opening Hoop Journal…</p>
-      ) : !user ? (
-        <div
-          className="overflow-auto"
-          onClickCapture={(e) => {
-            if ((e.target as Element).closest("button"))
-              try {
-                sessionStorage.setItem(
-                  "hj:courtside:login",
-                  String(Date.now() + 600000),
-                );
-              } catch {
-                /* optional */
-              }
-          }}
-        >
-          <Link className="block text-center p-3" to="/mode/courtside/sample">
-            Explore Courtside without signing in →
-          </Link>
-          <AuthForm courtside />
-        </div>
-      ) : (
-        <Workspace key={user.id} uid={user.id} />
-      )}
+      ) : user && preference ? (
+        preference.courtside ? <Workspace key={user.id} uid={user.id} /> : <TryMode mode="courtside" preference={preference} />
+      ) : null}
     </div>
   );
 }
