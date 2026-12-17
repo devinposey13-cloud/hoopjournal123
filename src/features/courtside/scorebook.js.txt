@@ -702,6 +702,34 @@ function record(k, extra = {}) {
   pending = null;
   save();
   render();
+  confirmStat(e.detail || e);
+}
+// Feedback follows the recorded play, never the currently selected player.
+// Appending after render also lets repeated taps restart both animations.
+function confirmStat(e) {
+  const surface = $("surface");
+  if (!surface) return;
+  const labels = {
+    "FT+": ["🔥", "+1 FREE THROW"], "FT-": ["×", "FREE THROW MISSED"],
+    OREB: ["💪", "+1 OFFENSIVE REBOUND"], DREB: ["💪", "+1 DEFENSIVE REBOUND"],
+    AST: ["🎯", "+1 ASSIST"], TO: ["↔", "+1 TURNOVER"],
+    STL: ["🔒", "+1 STEAL"], BLK: ["🚫", "+1 BLOCK"], PF: ["⚠", "+1 FOUL"],
+  };
+  const [icon, label] = e.k === "shot"
+    ? [e.m ? "🔥" : "×", e.m ? `+${e.v} POINTS` : `${e.v}PT MISSED`]
+    : labels[e.k] || ["✓", e.k];
+  const player = [...game().players, ...game().visitors].find(p => p.id === e.p);
+  const notice = document.createElement("div");
+  notice.className = "stat-confirmation";
+  notice.setAttribute("role", "status");
+  notice.setAttribute("aria-live", "polite");
+  notice.setAttribute("aria-atomic", "true");
+  notice.innerHTML = `<div class="stat-confirmation-card"><span aria-hidden="true">${icon}</span><strong>${esc(label)}</strong><small>Recorded · ${player ? "#" + esc(player.num) + " " + esc(player.name) + " · " : ""}${periodTag(e.q)}</small></div>`;
+  surface.append(notice);
+  const button = document.querySelector(`.keys button[data-stat="${e.k}"]`);
+  button?.classList.add("stat-tapped");
+  setTimeout(() => button?.classList.remove("stat-tapped"), 450);
+  setTimeout(() => notice.remove(), 1500);
 }
 function periodTag(q) { return q <= 4 ? "Q" + q : "OT" + (q - 4); }
 function timeoutCounts(g, side) {
@@ -783,7 +811,7 @@ function live(g) {
  <div class="pad"><aside><small>ON COURT</small>${(five.length ? five.map((id) => ps.find((p) => p.id === id)) : ps.slice(0, 1)).map(player).join("")}<button ${off} onclick="showPanel('subs')">${away ? "Jerseys / Sub" : "⇄ Sub"}</button></aside>
  <article id="surface"><small>${away ? "OPPONENT" : "YOUR TEAM"} · #${esc(who.num)} ${esc(who.name)} · ↓ Swipe to switch</small>${court(es, !g.done, true)}
  <div class="finish">${pending ? `<button onclick="shot(true)">✓ Made ${val(pending.x, pending.y)}</button><button onclick="shot(false)">× Miss</button><button onclick="pending=null;render()">Cancel</button>` : "Tap court to log a shot"}</div></article>
- <aside class="keys"><small>QUICK STATS</small>${["FT+", "FT-", "OREB", "DREB", "AST", "TO", "STL", "BLK", "PF"].map((k) => `<button ${off} onclick="record('${k}')">${k}</button>`).join("")}<button ${off} onclick="undo()">↶ Undo</button></aside></div>
+ <aside class="keys"><small>QUICK STATS</small>${["FT+", "FT-", "OREB", "DREB", "AST", "TO", "STL", "BLK", "PF"].map((k) => `<button ${off} data-stat="${k}" onclick="record('${k}')">${k}</button>`).join("")}<button ${off} onclick="undo()">↶ Undo</button></aside></div>
  <footer><span>${describe(g, g.events.at(-1))}</span><button class="briefButton${briefReady(g) ? " ready" : ""}" onclick="openBrief()">${briefReady(g) ? "Halftime Brief ready" : "Halftime Brief"}</button><button onclick="showPanel('timeouts')">Timeouts</button><button onclick="flip(!away)">⇅ Switch side</button></footer>
  ${panel ? `<div class="sheet"><button style="float:right" onclick="showPanel('')">Close ×</button>${content}</div>` : ""}${briefOpen ? briefSheet(g) : ""}</div>`;
 }

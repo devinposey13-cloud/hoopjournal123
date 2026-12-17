@@ -197,3 +197,75 @@ img.face {
   border-color: var(--hjd-primary);
   color: var(--hjd-primary-foreground);
 }
+
+/* A brief, non-blocking confirmation over the court, like My Game's stat flash. */
+.arena #surface {
+  position: relative;
+}
+.arena .stat-confirmation {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 1;
+}
+.arena .stat-confirmation-card {
+  width: max-content;
+  max-width: 90%;
+  padding: 18px 22px;
+  border: 2px solid var(--hjd-primary);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--hjd-background) 95%, transparent);
+  color: var(--hjd-foreground);
+  box-shadow: 0 0 28px color-mix(in srgb, var(--hjd-primary) 28%, transparent);
+  text-align: center;
+  animation: stat-confirm 1.5s ease-out both;
+}
+.arena .stat-confirmation-card > span {
+  display: block;
+  font-size: clamp(30px, 5vmin, 52px);
+}
+.arena .stat-confirmation-card strong {
+  display: block;
+  font-size: clamp(20px, 3.5vmin, 34px);
+  line-height: 1.15;
+  margin: 8px 0;
+  color: var(--hjd-primary);
+}
+.arena .stat-confirmation-card small {
+  display: block;
+  white-space: normal;
+  overflow: visible;
+  font-size: clamp(12px, 1.8vmin, 17px);
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--hjd-foreground);
+}
+.arena .keys button.stat-tapped {
+  animation: stat-tap 450ms ease-out;
+}
+@keyframes stat-tap {
+  0%, 45% {
+    transform: scale(0.94);
+    background: var(--hjd-primary);
+    color: var(--hjd-primary-foreground);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--hjd-primary) 45%, transparent);
+  }
+  100% { transform: scale(1); }
+}
+@keyframes stat-confirm {
+  0% { opacity: 0; transform: scale(0.8) translateY(12px); }
+  12% { opacity: 1; transform: scale(1.04) translateY(0); }
+  22%, 78% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.96) translateY(-8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arena .stat-confirmation-card { animation: none; }
+  .arena .keys button.stat-tapped {
+    animation: none;
+    outline: 3px solid var(--hjd-primary);
+    outline-offset: -3px;
+  }
+}
