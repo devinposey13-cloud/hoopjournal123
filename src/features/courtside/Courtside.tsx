@@ -348,6 +348,7 @@ function Coach({ uid, initial, fresh, data, changed, full, immersive, access, cl
     conflict = useRef(false);
   const timer = useRef<number>();
   const unowned = useRef(fresh);
+  const syncedTeams = useRef(initial.book.teams.map((t) => t.id).sort().join("|"));
   function cacheDraft(b: Book) {
     try {
       localStorage.setItem(
@@ -369,9 +370,12 @@ function Coach({ uid, initial, fresh, data, changed, full, immersive, access, cl
         book: copy,
       });
       revision.current = version;
-      // The first save makes this account the owner of its new team.
-      if (unowned.current) {
+      // Refresh access metadata when teams are created or removed, but never
+      // reload the scorer for a normal stat save.
+      const teamIds = copy.teams.map((t) => t.id).sort().join("|");
+      if (unowned.current || syncedTeams.current !== teamIds) {
         unowned.current = false;
+        syncedTeams.current = teamIds;
         changed();
       }
       if (pending.current === copy) {

@@ -218,6 +218,42 @@ function editPlayer(id) {
   save();
   render();
 }
+function renameTeam() {
+  const t = team();
+  if (reader || preview || !t) return;
+  const name = $("team-name").value.trim();
+  if (!name || name.length > 60) {
+    $("team-name-error").textContent = "Enter a team name between 1 and 60 characters.";
+    return;
+  }
+  t.name = name;
+  save();
+  render();
+}
+function deletePlayer(id) {
+  const t = team(), p = t?.players.find((p) => p.id === id);
+  if (reader || preview || !p) return;
+  if (!confirm(`Remove #${p.num} ${p.name} from ${t.name}'s roster? Recorded games and stats will be kept.`)) return;
+  // Every recorded game owns its roster snapshot. Never rewrite those snapshots
+  // or their events when a player leaves the current team roster.
+  t.players = t.players.filter((p) => p.id !== id);
+  if (pid === id) pid = null;
+  save();
+  render();
+}
+function deleteTeam() {
+  const t = team();
+  if (reader || preview || !t) return;
+  const count = db.games.filter((g) => g.tid === t.id).length;
+  if (!confirm(`Permanently delete ${t.name} · ${t.season}? This deletes its roster, schedule and all ${count} saved games, and ends shared access to this team. This cannot be undone. Back up your data first if you want to keep a copy.`)) return;
+  db.teams = db.teams.filter((other) => other.id !== t.id);
+  db.games = db.games.filter((g) => g.tid !== t.id);
+  tid = db.teams[0]?.id || null;
+  gid = pid = null;
+  setupDraft = null;
+  save();
+  go("Teams");
+}
 // Upcoming games: scheduled events kept on the team, separate from scored games.
 // Importing only ever adds here. It never creates, changes or removes a scored game.
 const gameKey = (g) => g.date + "|" + String(g.opp).trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -900,7 +936,7 @@ function badge(t) {
       )}</div>`;
 }
 function customize(t) {
-  return `<section><h2>Team identity</h2><div class="row">${badge(t)}<div><b>${esc(t.name)}</b><label>Upload logo <input type="file" accept="image/png,image/jpeg,image/webp" onchange="uploadBadge(this.files[0])"></label>${t.logo ? '<button onclick="delete team().logo;save();render()">Remove logo</button>' : ""}</div></div><p>Team theme</p>${Object.entries(
+  return `<section><h2>Team identity</h2><div class="row">${badge(t)}<div><b>${esc(t.name)}</b><label>Upload logo <input type="file" accept="image/png,image/jpeg,image/webp" onchange="uploadBadge(this.files[0])"></label>${t.logo ? '<button onclick="delete team().logo;save();render()">Remove logo</button>' : ""}</div></div>${preview ? "" : `<div class="team-name-editor"><label for="team-name">Team name</label><div><input id="team-name" maxlength="60" value="${esc(t.name)}" aria-describedby="team-name-error" onkeydown="if(event.key==='Enter'){event.preventDefault();renameTeam()}"><button onclick="renameTeam()">Save team name</button></div><small id="team-name-error" role="status"></small></div>`}<p>Team theme</p>${Object.entries(
     themes,
   )
     .map(
@@ -1094,7 +1130,7 @@ async function photoFile(id, input) {
   }
 }
 function rosterRow(p) {
-  return `<div class="person">${portrait(p)}<b>${esc(p.name)} <em>#${esc(p.num)}</em></b><button onclick="inspectPlayer('${p.id}')">Stats</button><button onclick="editPlayer('${p.id}')">Edit</button>${preview ? "" : `<button onclick="inviteParent('${p.id}')" aria-label="Invite parent to view ${esc(p.name)}">Invite parent</button>`}<button onclick="$('photo${p.id}').click()">${team().photos?.[p.id] ? "Change" : "Add"} photo</button><input hidden type="file" id="photo${p.id}" accept="image/jpeg,image/png,image/webp" onchange="photoFile('${p.id}',this)">${team().photos?.[p.id] ? `<button onclick="setPortrait(team(),'${p.id}',null)">Remove photo</button>` : ""}</div>`;
+  return `<div class="person">${portrait(p)}<b>${esc(p.name)} <em>#${esc(p.num)}</em></b><button onclick="inspectPlayer('${p.id}')">Stats</button><button onclick="editPlayer('${p.id}')">Edit</button>${preview ? "" : `<button onclick="inviteParent('${p.id}')" aria-label="Invite parent to view ${esc(p.name)}">Invite parent</button>`}<button onclick="$('photo${p.id}').click()">${team().photos?.[p.id] ? "Change" : "Add"} photo</button><input hidden type="file" id="photo${p.id}" accept="image/jpeg,image/png,image/webp" onchange="photoFile('${p.id}',this)">${team().photos?.[p.id] ? `<button onclick="setPortrait(team(),'${p.id}',null)">Remove photo</button>` : ""}${preview ? "" : `<button class="danger" onclick="deletePlayer('${p.id}')" aria-label="Delete player ${esc(p.name)}">Delete player</button>`}</div>`;
 }
 // The host opens its invitation panel for this player; nothing is shared from here.
 function inviteParent(id) {
@@ -1674,6 +1710,8 @@ function render() {
     h += `<section><h2>Create team / season</h2><input id="tn" placeholder="Team name"><input id="season" placeholder="2026–27"><button onclick="addTeam()" class="primary">Create</button></section>`;
     if (t)
       h += `<section><h2>Roster</h2><input id="num" placeholder="Jersey #" size="5"><input id="pn" placeholder="Player name"><button onclick="addPlayer()">Add player</button>${preview ? "" : '<button onclick="importRoster()">Import roster from photo</button>'}${t.players.map((p) => `${rosterRow(p)}`).join("")}</section>`;
+    if (t && !preview)
+      h += `<section><h2>Delete team</h2><p>Permanently remove this team, its roster, schedule and saved games. Back up your data first to keep a copy.</p><button class="danger" onclick="deleteTeam()">Delete team</button></section>`;
   } else if (!t) h += "<section>Create a team first.</section>";
   else if (tab === "Schedule") {
     h += `<section><h2>New game</h2><input id="opp" placeholder="Opponent"><input id="date" type="date" value="${new Date().toLocaleDateString("sv-SE")}"><button onclick="newGame()">Start game</button></section>${upcomingList(t)}<section><h2>Game history</h2>${gs.map((g) => `<p>${esc(g.date)} · vs ${esc(g.opp)} · ${stats(g.events)[0]}–${g.op} · ${g.done ? "Final" : "In progress"} <button onclick="openGame('${g.id}')">Open</button></p>`).join("")}</section>`;

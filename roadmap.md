@@ -1,5 +1,11 @@
 # Courtside Staging
 
+## Team management
+- [x] Add team-name editing and confirmed roster removal; preserve recorded games and read-only access.
+- [x] Add confirmed team deletion including roster, schedule and saved games, per the owner's choice.
+- [ ] Clear deleted teams' sharing access through the existing owner-protected save.
+- [ ] Verify team management in tests and the browser at desktop and mobile sizes.
+
 ## Live quarter controls
 - [x] Add visible Q1–Q4 navigation and a confirmed End game action without leaving live stats.
 - [x] Verify quarter-scoped recording, shot filtering, finalization and layouts: 23 tests passed; live controls checked in a browser at desktop, tablet, phone landscape and portrait sizes using fictional games.
