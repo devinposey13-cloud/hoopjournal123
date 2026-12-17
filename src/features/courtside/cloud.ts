@@ -77,7 +77,20 @@ export type Grant = {
   email: string;
   athlete: string | null;
 };
-export type Access = { owner: Owner | null; feeds: Feed[]; grants: Grant[] };
+// A person's own request to join a team: the team's name and season only.
+export type JoinRequest = { id: string; status: "pending" | "declined"; name: string; season: string };
+// What a team's owner sees for their own teams.
+export type PendingRequest = { id: string; team: string; email: string };
+export type Invite = { id: string; team: string; email: string; athlete: string | null; expires: string };
+export type Access = {
+  owner: Owner | null;
+  feeds: Feed[];
+  grants: Grant[];
+  codes: Record<string, string>;
+  pending: PendingRequest[];
+  invites: Invite[];
+  requests: JoinRequest[];
+};
 
 // Narrow local RPC signature until the generated Supabase types are refreshed.
 export async function rpc<T>(action: string, arg: object = {}): Promise<T> {
@@ -94,6 +107,10 @@ export async function rpc<T>(action: string, arg: object = {}): Promise<T> {
 export async function read() {
   const state = await rpc<Access>("read");
   if (state.owner) state.owner.book = scorebook.parse(state.owner.book);
+  state.codes ??= {};
+  state.pending ??= [];
+  state.invites ??= [];
+  state.requests ??= [];
   state.feeds = state.feeds.filter(
     (f) => f.book && scorebook.safeParse(f.book).success,
   );

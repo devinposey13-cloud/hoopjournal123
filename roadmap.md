@@ -15,3 +15,13 @@
 - [x] Verify with real clicks, taps and keyboard using the fictional accounts.
 - [x] Read-only check: how the owner can sign in to this draft on their own device.
 - [ ] Owner sign-in to this draft on their own device: waiting on the owner to choose an approach (nothing changed yet).
+
+## Courtside Home: teams for everyone (this draft only)
+
+- [x] Remove the read-only sample link and its "Explore sample dashboard" promotion from Courtside Home; the sample address itself still opens.
+- [x] Any signed-in account can create a team with the existing two-step setup and owns only that team.
+- [x] Private team code and join link; requests wait until the team's owner approves or declines.
+- [x] Single-use, 7-day invitation links bound to one email, copied or shared by the owner; no emails sent.
+- [x] Courtside dashboard matched to the standalone Courtside project, with view-only labels and real empty states.
+- [x] Checked with made-up accounts at desktop and phone size: create with and without roster, join pending / approve / decline, valid, wrong-account, reused, turned-off and expired invitations, two teams, viewer isolation.
+- [ ] Not accepted, merged or published: waiting on the owner's review.

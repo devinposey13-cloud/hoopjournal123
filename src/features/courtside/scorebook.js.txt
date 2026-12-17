@@ -1003,7 +1003,7 @@ function hub(t, gs) {
     ? `<button class="primary" onclick="openGame('${active.id}')">Resume game →</button>`
     : `<button class="primary" onclick="go('${t.players.length ? "Schedule" : "Teams"}')">${t.players.length ? "Start a game" : "Add players"} →</button>`;
   return `<div class="home">
- <div class="identity">${badge(t)}<div><small>${esc(t.season)}${t.sample ? " · Fictional team" : ""}</small><h1>${esc(t.name)}</h1></div>${reader ? "" : action}</div>
+ <div class="identity">${badge(t)}<div><small>${esc(t.season)}${t.sample ? " · Fictional team" : ""}${reader ? " · View only" : ""}</small><h1>${esc(t.name)}</h1></div>${reader ? `<button class="primary" onclick="go('Schedule')">View games →</button>` : action}</div>
  ${active ? `<button class="liveRow" onclick="openGame('${active.id}')"><small>Q${active.period} · In progress</small><span>vs ${esc(active.opp)}</span><b>${stats(active.events)[0]} – ${active.op}</b></button>` : ""}
  <div class="strip" aria-label="Season snapshot">${[
    ["Record", record],
@@ -1016,7 +1016,7 @@ function hub(t, gs) {
        `<div><small>${title}</small><strong>${num}</strong></div>`,
    )
    .join("")}</div>
- <div class="columns"><div><h2>Season leaders <select class="rankMode" aria-label="Season leader ranking" onchange="totalsMode=this.value==='total';render()"><option value="avg">Per game</option><option value="total" ${totalsMode ? "selected" : ""}>Totals</option></select></h2>${n ? leaders + (totalsMode ? "" : '<small class="basis">Per rostered game, including games with no recorded stats.</small>') : "<p>Leaders appear after your first final.</p>"}</div>
+ <div class="columns"><div><h2>Season leaders <select class="rankMode" aria-label="Season leader ranking" onchange="totalsMode=this.value==='total';render()"><option value="avg">Per game</option><option value="total" ${totalsMode ? "selected" : ""}>Totals</option></select></h2>${n ? leaders + (totalsMode ? "" : '<small class="basis">Per rostered game, including games with no recorded stats.</small>') : `<p>Leaders appear after ${reader ? "the team’s" : "your"} first final.</p>`}</div>
  <div><h2>Recent games <button onclick="go('Schedule')">View all ↗</button></h2>${
    done
      .slice(0, 3)
@@ -1294,7 +1294,7 @@ function renderViewer(t, gs) {
               `<button class="match" onclick="openGame('${g.id}')">${esc(g.date)} · ${esc(g.opp)} · ${stats(g.events)[0]} – ${g.op}</button>`,
           )
           .join("")
-      : "No final scores yet.";
+      : "<p>Finalized games will appear here.</p>";
   } else {
     let es = gs.flatMap((g) => g.events),
       ps = seasonPlayers(gs);
@@ -1368,6 +1368,7 @@ window.addEventListener("message", (e) => {
   db = e.data.book || { teams: [], games: [] };
   setupDraft = null;
   tid = db.teams.find((t) => t.id === db.active)?.id || db.teams[0]?.id;
+  if (e.data.start === "Teams" && !reader && db.teams.length) tab = "Teams";
   pipe.onmessage = ({ data }) => {
     if (data?.paperBookError) {
       alert("Could not export the scorebook PDF. Please try again.");

@@ -24,6 +24,16 @@ on conflict do nothing;
 
 One coach edits a book at a time. The server compares revisions and rejects stale writes. A pending draft is stored per account on the device when space allows. Wait for Synced before closing or switching devices. A conflict requires backing up local edits and reconciling them manually. Offline cold starts need a connection. The RPC stores the whole book including images with a 12 MB JSON limit. Measure payloads and move media to private object storage before larger deployments. Read-only feeds omit imagery and private notes. Account deletion cascades to owned books.
 
+## Team access
+
+Any verified account can create a team: saving a first valid scorebook makes that account the owner of the teams in it and of nothing else. No administrator step is needed, and the provisioning statement above is now optional. People join a team in one of three ways, and each ends in the same read-only access to finalized games:
+
+- **Team code.** The owner turns on a private 16-character code for one team under Team access. A code only opens a pending request and shows the requester the team's name and season. The owner approves or declines. Replacing or turning off the code stops the old one.
+- **Invitation link.** The owner creates a link for one email. It lasts 7 days, works once, can be turned off, and only works for the account with that verified email. Only a digest is stored, so the link is shown once. No email is sent.
+- **Direct grant.** As before, for an email the owner already knows.
+
+Limits enforced by the database function: 50 teams per scorebook, 100 players per team, 10 open requests per person, 100 open requests and 50 open invitations per team, one request per person and one open invitation per email for each team.
+
 ## Tests
 
-Run Vitest for the scorebook import checks. In a disposable empty PostgreSQL database only, run mock.sql, then the new Courtside migration, then cloud.sql with assertions enabled. Never run mock.sql against Supabase. The SQL tests simulate authenticated roles and check team boundaries, read-only access, email verification, profile linking, corrections, stale saves and revocation.
+Run Vitest for the scorebook import checks. Inside a draft, `bun tests/courtside/team-access.ts` exercises the team access rules as real signed-in fixture accounts against the draft's own data; it refuses to run anywhere else. In a disposable empty PostgreSQL database only, run mock.sql, then both Courtside migrations in order, then cloud.sql with assertions enabled. Never run mock.sql against Supabase. The SQL tests simulate authenticated roles and check team boundaries, read-only access, email verification, profile linking, corrections, stale saves and revocation.

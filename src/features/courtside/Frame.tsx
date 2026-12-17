@@ -19,6 +19,7 @@ type Props = {
   mode: "sample" | "viewer" | "coach";
   book?: Book;
   athlete?: string;
+  start?: "Teams";
   save?: (b: Book) => void;
   immersive?: (v: boolean) => void;
 };
@@ -52,7 +53,7 @@ export function Frame(props: Props) {
             current.current.save?.(data.book);
         };
         evt.currentTarget.contentWindow?.postMessage(
-          { mode: props.mode, book: props.book, athlete: props.athlete },
+          { mode: props.mode, book: props.book, athlete: props.athlete, start: props.start },
           "*",
           [port2],
         );

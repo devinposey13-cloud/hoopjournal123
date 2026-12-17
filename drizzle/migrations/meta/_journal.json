@@ -29,6 +29,13 @@
       "when": 1797471359732,
       "tag": "0003_courtside_modes",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797483211893,
+      "tag": "0004_courtside_team_access",
+      "breakpoints": true
     }
   ]
 }

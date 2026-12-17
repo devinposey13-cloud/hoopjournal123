@@ -4,6 +4,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { AnimatePresence } from 'framer-motion';
 import { ModeChooser, ModeSwitch, TryMode } from '@/features/courtside/Modes';
 import { chooseHomeMode, readModePreference } from '@/features/courtside/modePreference';
+import { readTeamLink } from '@/features/courtside/teamLinks';
 import { VerifiedStats } from '@/features/courtside/VerifiedStats';
 import { Navigation, Tab } from '@/components/Navigation';
 import { BroadcastNotifications } from '@/components/BroadcastNotifications';
@@ -425,6 +426,8 @@ export default function Index() {
     return <PendingApproval onRefresh={refetchApproval} />;
   }
 
+  // A Courtside invitation or join link opened before sign-in continues there.
+  if ((homeMode === 'choose' || homeMode === 'courtside') && readTeamLink()) return <Navigate replace to="/mode/courtside" />;
   if (homeMode === 'choose') return <ModeChooser />;
   if (homeMode === 'try-player' && modePreference) return <div className="flex min-h-[100dvh] flex-col"><ModeSwitch /><TryMode mode="player" preference={modePreference} /></div>;
   if (homeMode === 'courtside') return <Navigate replace to="/mode/courtside" />;

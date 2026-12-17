@@ -37,7 +37,9 @@ begin
  begin
   perform public.hj_courtside('save','{}');
   raise exception 'viewer write accepted';
- exception when others then if sqlerrm <> 'Coach access required' then raise;end if;end;
+ exception when others then if sqlerrm <> 'Invalid or oversized scorebook' then raise;end if;end;
+ -- A viewer may start a scorebook of their own; it never touches the coach's.
+ assert public.hj_courtside('read')->'owner'='null'::jsonb;
  perform set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
  assert public.hj_courtside('read')->'feeds'='[]'::jsonb;
  perform set_config('request.jwt.claim.sub',coach::text,false);
