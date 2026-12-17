@@ -43,7 +43,8 @@ describe("Courtside entry", () => {
   it("offers both starting choices equally and saves only the selected setup", async () => {
     await render(<MemoryRouter><ModeChooser /></MemoryRouter>);
     const [player, courtside]=Array.from(host.querySelectorAll("button"));
-    expect(player.textContent).toContain("Player");
+    expect(player.textContent).toBe("Track my statsMy Game");
+    expect(courtside.textContent).toBe("Track a teamCourtside");
     expect(courtside.textContent).toContain("Courtside");
     expect(player.className).toBe(courtside.className);
     updateUser.mockClear();
@@ -55,7 +56,8 @@ describe("Courtside entry", () => {
     await render(<MemoryRouter><TryMode mode="player" preference={startMode(null,"courtside")} /></MemoryRouter>);
     expect(updateUser).not.toHaveBeenCalled();
     const button=host.querySelector("button")!;
-    expect(button.textContent).toContain("Try Player Mode");
+    expect(host.querySelector("h1")!.textContent).toBe("Try My Game");
+    expect(button.textContent).toBe("Try My Game");
     await act(async () => button.click());
     expect(updateUser).toHaveBeenCalledWith({data:{[MODE_METADATA_KEY]:{home:"courtside",player:true,courtside:true}}});
   });

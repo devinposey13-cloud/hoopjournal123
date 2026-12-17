@@ -9,7 +9,8 @@ import { MODE_METADATA_KEY, startMode, type Mode, type ModePreference } from "./
 const options = [
   {
     mode: "player" as const,
-    name: "Player",
+    name: "My Game",
+    tryLabel: "Try My Game",
     to: "/?mode=player",
     Icon: UserRound,
     detail: "Track my stats",
@@ -17,6 +18,7 @@ const options = [
   {
     mode: "courtside" as const,
     name: "Courtside",
+    tryLabel: "Try Courtside Mode",
     to: "/mode/courtside",
     Icon: ClipboardList,
     detail: "Track a team",
@@ -108,10 +110,10 @@ export function TryMode({ mode, preference }: { mode: Mode; preference: ModePref
     <section className="flex flex-1 items-center justify-center bg-black p-6 text-white">
       <div className="max-w-md text-center">
         <Icon size={36} className="mx-auto text-[#ff805e]" aria-hidden />
-        <h1 className="mt-4 text-2xl font-bold">Try {option.name} Mode</h1>
+        <h1 className="mt-4 text-2xl font-bold">{option.tryLabel}</h1>
         <p className="mt-3 text-zinc-300">{option.detail}. Your starting mode stays the same.</p>
         <button type="button" disabled={saving} onClick={() => void select(mode)} className="mt-5 rounded-lg bg-[#ff805e] px-5 py-3 font-bold text-black">
-          Try {option.name} Mode
+          {option.tryLabel}
         </button>
         {error && <p role="alert" className="mt-4">{error}</p>}
       </div>

@@ -185,7 +185,7 @@ function Family({ feed, changed }: { feed: Feed; changed: () => void }) {
     <>
       {feed.athlete && profiles.length > 0 && (
         <label className="p-2 text-sm">
-          Show verified stats in Player
+          Show verified stats in My Game
           <select
             value={feed.profile || ""}
             className={btn}
