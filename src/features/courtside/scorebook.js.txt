@@ -83,6 +83,7 @@ function showTeamSetup() {
         <button type="button" class="primary" onclick="setupRosterSubmit(event, true)">Go to team dashboard</button>
       </div>
       <div class="setup-actions setup-secondary">
+        ${preview ? "" : '<button type="button" onclick="importRoster()">Import roster from photo</button>'}
         <button type="button" onclick="setupBack()">Back</button>
         ${!draft.players.length ? '<button type="button" onclick="finishTeamSetup()">Add roster later</button>' : ""}
       </div>
@@ -159,6 +160,33 @@ function finishTeamSetup() {
   gid = pid = null;
   save();
   go("Home");
+}
+// Roster import from a photo. The host reads the photo and shows the review; this
+// frame only says which roster is open and later adds the rows the coach confirmed.
+const rosterTarget = () =>
+  setupDraft?.step === 2 ? { list: setupDraft.players, limit: 80, team: null } : team() && tab === "Teams" ? { list: team().players, limit: 100, team: tid } : null;
+function importRoster() {
+  const target = rosterTarget();
+  if (reader || preview || !target) return;
+  pipe?.postMessage({ type: "roster-import", team: target.team, limit: target.limit, existing: target.list.map((p) => ({ name: p.name, num: String(p.num) })) });
+}
+// Adds confirmed rows only. Existing players are never edited or replaced: a row
+// with an invalid name or number, or a number already on the roster, is skipped.
+function addImportedPlayers(rows) {
+  const target = rosterTarget();
+  if (reader || preview || !target || !Array.isArray(rows)) return;
+  let added = 0;
+  for (const row of rows.slice(0, 100)) {
+    const name = String(row?.name ?? "").trim(),
+      num = String(row?.num ?? "").trim();
+    if (!name || name.length > 60 || !/^\d{1,3}$/.test(num)) continue;
+    if (target.list.length >= target.limit || target.list.some((p) => String(p.num).trim() === num)) continue;
+    target.list.push({ id: uid(), name, num });
+    added++;
+  }
+  if (added && target.team) save();
+  render();
+  pipe?.postMessage({ type: "roster-added", added, skipped: rows.length - added });
 }
 function addTeam() {
   let n = $("tn").value.trim(),
@@ -1363,7 +1391,7 @@ function render() {
         customize(t) + '<button onclick="exportData()">Back up data</button>';
     h += `<section><h2>Create team / season</h2><input id="tn" placeholder="Team name"><input id="season" placeholder="2026–27"><button onclick="addTeam()" class="primary">Create</button></section>`;
     if (t)
-      h += `<section><h2>Roster</h2><input id="num" placeholder="Jersey #" size="5"><input id="pn" placeholder="Player name"><button onclick="addPlayer()">Add player</button><button class="primary" onclick="go('Schedule')">Schedule →</button>${t.players.map((p) => `${rosterRow(p)}`).join("")}</section>`;
+      h += `<section><h2>Roster</h2><input id="num" placeholder="Jersey #" size="5"><input id="pn" placeholder="Player name"><button onclick="addPlayer()">Add player</button>${preview ? "" : '<button onclick="importRoster()">Import roster from photo</button>'}<button class="primary" onclick="go('Schedule')">Schedule →</button>${t.players.map((p) => `${rosterRow(p)}`).join("")}</section>`;
   } else if (!t) h += "<section>Create a team first.</section>";
   else if (tab === "Schedule") {
     h += `<section><h2>New game</h2><input id="opp" placeholder="Opponent"><input id="date" type="date" value="${new Date().toLocaleDateString("sv-SE")}"><button onclick="newGame()">Start game</button></section><section><h2>Game history</h2>${gs.map((g) => `<p>${esc(g.date)} · vs ${esc(g.opp)} · ${stats(g.events)[0]}–${g.op} · ${g.done ? "Final" : "In progress"} <button onclick="openGame('${g.id}')">Open</button></p>`).join("")}</section>`;
@@ -1394,6 +1422,10 @@ window.addEventListener("message", (e) => {
   pipe.onmessage = ({ data }) => {
     if (data?.paperBookError) {
       alert("Could not export the scorebook PDF. Please try again.");
+      return;
+    }
+    if (data?.rosterRows) {
+      addImportedPlayers(data.rosterRows);
       return;
     }
     if (!reader) return;

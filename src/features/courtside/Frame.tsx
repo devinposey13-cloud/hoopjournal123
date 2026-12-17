@@ -52,6 +52,11 @@ type Props = {
   immersive?: (v: boolean) => void;
   // Coach: the roster's "Invite parent" button. Viewer: the My Game card's buttons.
   inviteParent?: (team: string, athlete: string) => void;
+  // Coach: "Import roster from photo". The frame says which roster is open; the
+  // host reads the photo and hands back only the rows the coach confirmed.
+  importRoster?: (job: { team: string | null; existing: Array<{ name: string; num: string }>; limit: number }) => void;
+  rosterAdded?: (added: number, skipped: number) => void;
+  addPlayers?: { rows: Array<{ name: string; num: string }>; n: number };
   exploreMyGame?: () => void;
   linkProfile?: () => void;
 };
@@ -62,6 +67,10 @@ export function Frame(props: Props) {
   const current = useRef(props);
   current.current = props;
   useEffect(() => () => port.current?.close(), []);
+  useEffect(() => {
+    if (props.mode === "coach" && props.addPlayers) port.current?.postMessage({ rosterRows: props.addPlayers.rows });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.addPlayers?.n]);
   useEffect(() => {
     if (props.mode === "viewer") port.current?.postMessage(props.book);
   }, [props.book, props.mode]);
@@ -86,6 +95,13 @@ export function Frame(props: Props) {
           const now = current.current;
           if (data.type === "invite-parent" && now.mode === "coach" && typeof data.team === "string" && typeof data.athlete === "string")
             now.inviteParent?.(data.team, data.athlete);
+          if (data.type === "roster-import" && now.mode === "coach" && Array.isArray(data.existing))
+            now.importRoster?.({
+              team: typeof data.team === "string" ? data.team : null,
+              existing: data.existing.map((p: { name?: unknown; num?: unknown }) => ({ name: String(p.name ?? ""), num: String(p.num ?? "") })),
+              limit: Number(data.limit) || 80,
+            });
+          if (data.type === "roster-added" && now.mode === "coach") now.rosterAdded?.(Number(data.added) || 0, Number(data.skipped) || 0);
           if (data.type === "my-game" && now.mode === "viewer") now.exploreMyGame?.();
           if (data.type === "link-profile" && now.mode === "viewer") now.linkProfile?.();
           if (data.type === "save" && props.mode === "coach")

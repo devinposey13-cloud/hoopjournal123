@@ -9,6 +9,7 @@ import { Frame } from "./Frame";
 import { TeamAccess } from "./TeamAccess";
 import { TeamStart } from "./TeamStart";
 import { Family } from "./Family";
+import { RosterImport } from "./RosterImport";
 import { explain, forgetTeamLink, parseTeamLink, readTeamLink, rememberTeamLink, type TeamLink } from "./teamLinks";
 import { bad, good, linkish, muted, strip, type, wrap } from "./ui";
 import {
@@ -318,6 +319,11 @@ function Coach({ uid, initial, fresh, data, changed, full, immersive, access, cl
   useEffect(() => {
     if (!access) setInvitee(undefined);
   }, [access]);
+  // Roster import from a photo: which roster the scorebook has open, and the
+  // confirmed rows on their way back to it.
+  const [rosterJob, setRosterJob] = useState<{ team: string | null; existing: Array<{ name: string; num: string }>; limit: number }>();
+  const [addPlayers, setAddPlayers] = useState<{ rows: Array<{ name: string; num: string }>; n: number }>();
+  const [rosterNote, setRosterNote] = useState("");
   const cache = "hj:courtside:pending:" + uid;
   const [draft] = useState<Owner | undefined>(() => {
     try {
@@ -483,6 +489,26 @@ function Coach({ uid, initial, fresh, data, changed, full, immersive, access, cl
           </TeamAccess>
         </div>
       )}
+      {rosterJob && !full && (
+        <RosterImport
+          team={rosterJob.team}
+          existing={rosterJob.existing}
+          limit={rosterJob.limit}
+          onClose={() => setRosterJob(undefined)}
+          onAdd={(rows) => {
+            setAddPlayers({ rows, n: Date.now() });
+            setRosterJob(undefined);
+          }}
+        />
+      )}
+      {rosterNote && !full && (
+        <p role="status" className={wrap + " flex gap-3 py-2 text-sm"}>
+          <span className="mr-auto">{rosterNote}</span>
+          <button type="button" className="underline underline-offset-4" onClick={() => setRosterNote("")}>
+            Dismiss
+          </button>
+        </p>
+      )}
       <Frame
         key={reset}
         mode="coach"
@@ -490,6 +516,18 @@ function Coach({ uid, initial, fresh, data, changed, full, immersive, access, cl
         save={save}
         immersive={immersive}
         start={start}
+        addPlayers={addPlayers}
+        importRoster={(job) => {
+          closeAccess();
+          setRosterNote("");
+          setRosterJob(job);
+        }}
+        rosterAdded={(added, skipped) =>
+          setRosterNote(
+            `${added} player${added === 1 ? "" : "s"} added to the roster.` +
+              (skipped ? ` ${skipped} skipped because the number is already on the roster or the roster is full.` : ""),
+          )
+        }
         inviteParent={(team, athlete) => {
           setInvitee({ team, athlete, n: Date.now() });
           openAccess();
