@@ -198,6 +198,58 @@ img.face {
   color: var(--hjd-primary-foreground);
 }
 
+/* Direct period navigation stays within thumb reach above the shot chart. */
+.arena header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  height: auto;
+  min-height: 44px;
+}
+.arena header button {
+  min-height: 44px;
+}
+.arena .period-controls,
+.arena .game-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+}
+.arena .period-controls {
+  overflow-x: auto;
+  touch-action: pan-x;
+}
+.arena .period-controls button {
+  flex: 0 0 auto;
+  min-width: 44px;
+  font-weight: 700;
+}
+#app .arena .period-controls button[aria-pressed="true"] {
+  background: var(--hjd-primary);
+  border-color: var(--hjd-primary);
+  color: var(--hjd-primary-foreground);
+}
+.arena .game-actions button {
+  white-space: nowrap;
+}
+.arena .end-game {
+  border-color: var(--hjd-destructive);
+}
+.arena .final-label {
+  padding-inline: 6px;
+}
+@media (max-width: 900px) {
+  .arena header {
+    grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: 44px auto;
+  }
+  .arena .home-team { grid-column: 2; grid-row: 1; }
+  .arena .away-team { grid-column: 3; grid-row: 1; }
+  .arena .period-controls { grid-column: 1 / -1; grid-row: 2; margin-right: 140px; }
+  .arena .game-actions { grid-column: 1 / -1; grid-row: 2; justify-self: end; background: var(--hjd-background); }
+  .arena .game-actions button { font-size: 12px; padding-inline: 8px; }
+}
+
 /* A brief, non-blocking confirmation over the court, like My Game's stat flash. */
 .arena #surface {
   position: relative;

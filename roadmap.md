@@ -1,5 +1,9 @@
 # Courtside Staging
 
+## Live quarter controls
+- [x] Add visible Q1–Q4 navigation and a confirmed End game action without leaving live stats.
+- [x] Verify quarter-scoped recording, shot filtering, finalization and layouts: 23 tests passed; live controls checked in a browser at desktop, tablet, phone landscape and portrait sizes using fictional games.
+
 - [x] Remove the two sample links from the sign-in menu.
 - [x] Verify updated sign-in, retired Team Mode address and Courtside sign-in in the browser; all 33 tests and startup checks pass.
 - [x] Remove old Team Mode screens and retire its address; keep Courtside, Track a team, saved scorebooks and PDFs.

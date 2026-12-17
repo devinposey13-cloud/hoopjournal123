@@ -732,6 +732,29 @@ function confirmStat(e) {
   setTimeout(() => notice.remove(), 1500);
 }
 function periodTag(q) { return q <= 4 ? "Q" + q : "OT" + (q - 4); }
+function selectPeriod(q) {
+  const g = game();
+  if (!g || reader || g.done || !Number.isInteger(q) || q < 1) return;
+  g.period = q;
+  pending = null;
+  swap = -1;
+  panel = "";
+  save();
+  render();
+}
+function finishGame() {
+  const g = game();
+  if (!g || reader || (!g.done && !confirm("Finalize this game?"))) return;
+  g.done = !g.done;
+  pending = null;
+  panel = "";
+  save();
+  render();
+}
+function periodControls(g) {
+  const last = Math.max(4, g.period, ...g.events.map(e => e.q || 1));
+  return `<div class="period-controls" role="group" aria-label="Game quarter">${Array.from({length:last}, (_, i) => i + 1).map(q => `<button ${g.done ? "disabled" : ""} aria-pressed="${g.period === q}" onclick="selectPeriod(${q})">${periodTag(q)}</button>`).join("")}${!g.done && g.period >= 4 ? `<button aria-label="Add overtime period" onclick="selectPeriod(${last + 1})">+OT</button>` : ""}${g.done ? '<strong class="final-label">FINAL</strong>' : ""}</div>`;
+}
 function timeoutCounts(g, side) {
   const events=g.events.filter(e=>e.k==="TIMEOUT" && e.side===side);
   return {total:events.length,period:events.filter(e=>e.q===g.period).length};
@@ -805,9 +828,9 @@ function live(g) {
   if (panel === "half") content = half(g);
   if (panel === "timeouts") content=timeoutPanel(g);
   if (panel === "menu")
-    content = `<h2>Game controls</h2><button onclick="go('Home')">Dashboard</button>${g.period >= 3 ? '<button onclick="showPanel(&quot;half&quot;)">Halftime report</button>' : ""}<button ${off} onclick="game().period=Math.max(1,game().period-1);save();render()">Previous period</button><button ${off} onclick="nextPeriod()">${g.period === 2 ? "End Q2 · Halftime" : "Next period"}</button><button onclick="if(game().done||confirm('Finalize this game?')){game().done=!game().done;save();panel='';render()}">${g.done ? "Reopen game" : "Finalize game"}</button><button onclick="go('Schedule')">Exit to schedule</button><button onclick="showPanel('notes')">Private notes</button><button onclick="exportData()">Backup</button>`;
+    content = `<h2>Game controls</h2><button onclick="go('Home')">Dashboard</button>${g.period >= 3 ? '<button onclick="showPanel(&quot;half&quot;)">Halftime report</button>' : ""}<button ${off} onclick="selectPeriod(Math.max(1,game().period-1))">Previous period</button><button ${off} onclick="nextPeriod()">${g.period === 2 ? "End Q2 · Halftime" : "Next period"}</button><button onclick="finishGame()">${g.done ? "Reopen game" : "Finalize game"}</button><button onclick="go('Schedule')">Exit to schedule</button><button onclick="showPanel('notes')">Private notes</button><button onclick="exportData()">Backup</button>`;
   return `<div class="arena ${away ? "blue" : ""}">
- <header><button onclick="showPanel('menu')">☰</button><button class="team ${!away ? "active" : ""}" onclick="flip(false)">${team().logo ? '<img alt="" style="height:90%;max-width:20%;object-fit:contain" src="' + esc(team().logo) + '">' : ""}<span>${esc(team().name)}</span><b>${stats(g.events)[0]}</b></button><strong>${g.done ? "FINAL" : periodTag(g.period)}</strong><button class="team ${away ? "active" : ""}" onclick="flip(true)"><b>${g.op}</b><span>${esc(g.opp)}</span></button><button onclick="showPanel('book')">Book</button></header>
+ <header><button class="game-menu" onclick="showPanel('menu')">☰</button><button class="team home-team ${!away ? "active" : ""}" onclick="flip(false)">${team().logo ? '<img alt="" style="height:90%;max-width:20%;object-fit:contain" src="' + esc(team().logo) + '">' : ""}<span>${esc(team().name)}</span><b>${stats(g.events)[0]}</b></button>${periodControls(g)}<button class="team away-team ${away ? "active" : ""}" onclick="flip(true)"><b>${g.op}</b><span>${esc(g.opp)}</span></button><div class="game-actions"><button onclick="showPanel('book')">Book</button><button class="end-game" onclick="finishGame()">${g.done ? "Reopen game" : "End game"}</button></div></header>
  <div class="pad"><aside><small>ON COURT</small>${(five.length ? five.map((id) => ps.find((p) => p.id === id)) : ps.slice(0, 1)).map(player).join("")}<button ${off} onclick="showPanel('subs')">${away ? "Jerseys / Sub" : "⇄ Sub"}</button></aside>
  <article id="surface"><small>${away ? "OPPONENT" : "YOUR TEAM"} · #${esc(who.num)} ${esc(who.name)} · ↓ Swipe to switch</small>${court(es, !g.done, true)}
  <div class="finish">${pending ? `<button onclick="shot(true)">✓ Made ${val(pending.x, pending.y)}</button><button onclick="shot(false)">× Miss</button><button onclick="pending=null;render()">Cancel</button>` : "Tap court to log a shot"}</div></article>
@@ -1185,13 +1208,8 @@ function seasonSummary(es, n) {
   ]);
 }
 function nextPeriod() {
-  let g = game();
-  if (g.done) return;
-  g.period++;
-  save();
-  // Halftime never opens anything by itself: the scorer stays up and the
-  // Halftime Brief button shows a ready cue instead.
-  showPanel("");
+  const g = game();
+  if (g) selectPeriod(g.period + 1);
 }
 // ---- Halftime Brief: a 20-second read for a coach watching the game. ----
 // Worked out on this device from the saved plays of the first half only, so it
