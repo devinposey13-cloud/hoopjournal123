@@ -68,7 +68,7 @@ export default function SampleGame() {
       <header className="courtside-nav border-b border-border">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:px-6">
           <HoopJournalBrand />
-          <Button asChild variant="outline" className="min-h-11" size="sm"><Link to="/team-mode">Open Team Mode</Link></Button>
+          <Button asChild variant="outline" className="min-h-11" size="sm"><Link to="/mode/courtside/sample">Explore Courtside</Link></Button>
         </div>
       </header>
 

@@ -2,7 +2,7 @@ import { lazy, useEffect } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider } from "@/hooks/useAuth";
 import { ProfileProvider } from "@/components/profile/ProfileProvider";
 import { PlanContext, usePlanState } from "@/hooks/usePlanState";
@@ -38,7 +38,7 @@ import { AppleAuthDebugOverlay } from "./components/settings/AppleAuthDebugOverl
 const Courtside = lazy(() => import("./features/courtside/Courtside"));
 
 const queryClient = new QueryClient();
-const TeamMode = lazy(() => import("./features/team-mode/TeamMode"));
+const SavedGames = lazy(() => import("./features/courtside/SavedGames"));
 
 // Check for OAuth errors in URL on app load
 function OAuthErrorHandler() {
@@ -82,6 +82,11 @@ function PlanProvider({ children }: { children: React.ReactNode }) {
   return <PlanContext.Provider value={planState}>{children}</PlanContext.Provider>;
 }
 
+function OldScorebookRedirect() {
+  const location = useLocation();
+  return <Navigate replace to={"/mode/courtside/saved-games" + location.search} />;
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
@@ -101,7 +106,8 @@ const App = () => (
               <Route path="/" element={<Index />} />
               <Route path="/mode/courtside" element={<Courtside />} />
               <Route path="/mode/courtside/sample" element={<Courtside sample />} />
-              <Route path="/team-mode" element={<TeamMode />} />
+              <Route path="/mode/courtside/saved-games" element={<SavedGames />} />
+              <Route path="/team-mode" element={<OldScorebookRedirect />} />
               <Route path="/log" element={<Log />} />
               <Route path="/log/:subTab" element={<Log />} />
               <Route path="/progress" element={<Progress />} />

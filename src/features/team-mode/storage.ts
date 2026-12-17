@@ -11,7 +11,7 @@ function getDatabase(): Promise<IDBDatabase> {
     databasePromise = new Promise<IDBDatabase>((resolve, reject) => {
       const request = window.indexedDB.open(databaseName, 1);
       request.onupgradeneeded = () => request.result.createObjectStore(storeName);
-      request.onerror = () => reject(new Error('Team Mode storage could not be opened on this device.'));
+      request.onerror = () => reject(new Error('Saved game storage could not be opened on this device.'));
       request.onsuccess = () => {
         const database = request.result;
         database.onversionchange = () => {
@@ -50,7 +50,7 @@ async function transact(scope: string, change?: WorkspaceChange): Promise<Worksp
     };
     transaction.oncomplete = () => resolve(result);
     transaction.onabort = () => reject(failure ?? transaction.error ?? new Error('Could not save the team game.'));
-    transaction.onerror = () => reject(transaction.error ?? new Error('Team Mode storage failed.'));
+    transaction.onerror = () => reject(transaction.error ?? new Error('Saved game storage failed.'));
   });
 }
 
@@ -72,7 +72,7 @@ export function useTeamWorkspace(scope: string) {
       accept(await transact(scope));
       if (alive.current) setLoadError(undefined);
     } catch {
-      if (alive.current) setLoadError('Team Mode could not load its saved data on this device.');
+      if (alive.current) setLoadError('Could not load saved games on this device.');
     }
   }, [accept, scope]);
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { LayoutDashboard, ClipboardPlus, TrendingUp, MessageCircle, MoreHorizontal, Gamepad2, Settings, Shield, CalendarRange, UserCircle, LogOut, UserPlus, HelpCircle, MessageSquare, Bell, Zap, Users } from 'lucide-react';
+import { LayoutDashboard, ClipboardPlus, TrendingUp, MessageCircle, MoreHorizontal, Gamepad2, Settings, Shield, CalendarRange, UserCircle, LogOut, UserPlus, HelpCircle, MessageSquare, Bell, Zap } from 'lucide-react';
 import { HoopJournalBrand } from '@/components/HoopJournalBrand';
 import { SeasonSelector } from './SeasonSelector';
 import { ProfileSelector } from './profile/ProfileSelector';
@@ -235,13 +235,6 @@ export function Navigation({
                 <DropdownMenuLabel className="text-[10px] uppercase tracking-widest text-muted-foreground font-semibold px-3 py-1">
                   App
                 </DropdownMenuLabel>
-                <DropdownMenuItem
-                  onClick={() => { navigate('/team-mode'); setMoreMenuOpen(false); }}
-                  className="flex items-center gap-3 px-3 py-2.5 cursor-pointer"
-                >
-                  <Users className="w-4 h-4" aria-hidden="true" />
-                  <span>Legacy Team Mode</span>
-                </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => handleMoreItemClick({ id: 'settings' as Tab, label: 'Settings', icon: Settings })}
                   className={cn('flex items-center gap-3 px-3 py-2.5 cursor-pointer', activeTab === 'settings' && 'bg-primary/10 text-primary')}

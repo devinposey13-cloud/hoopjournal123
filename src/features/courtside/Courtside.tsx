@@ -4,6 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useActiveProfile } from "@/hooks/useActiveProfile";
 import { ModeSwitch, TryMode } from "./Modes";
 import { readModePreference } from "./modePreference";
+import { SavedGamesLink } from "./SavedGames";
 import { Frame } from "./Frame";
 import {
   importTeams,
@@ -113,7 +114,7 @@ function Workspace({ uid }: { uid: string }) {
             </>
           )}
           <Link to="/mode/courtside/sample">Sample</Link>
-          <Link to="/team-mode">Legacy scores</Link>
+          <SavedGamesLink scope={`account:${uid}`} />
           <button className="ml-auto" onClick={() => void signOut()}>
             Sign out
           </button>

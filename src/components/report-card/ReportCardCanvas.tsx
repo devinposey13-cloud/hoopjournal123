@@ -11,7 +11,7 @@ import appStoreBadge from '@/assets/app-store-badge.svg';
 export type ExportFormat = 'story' | 'post';
 
 export const FICTIONAL_GAME_LABEL = 'Fictional AAU Demo Game';
-export const TEAM_GAME_LABEL = 'Team Mode';
+export const TEAM_GAME_LABEL = 'Courtside';
 
 export const courtsideReport = {
   background: '#10141b',

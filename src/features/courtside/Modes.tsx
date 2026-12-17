@@ -12,14 +12,14 @@ const options = [
     name: "Player",
     to: "/?mode=player",
     Icon: UserRound,
-    detail: "My journal, practice and progress",
+    detail: "Track my own stats",
   },
   {
     mode: "courtside" as const,
     name: "Courtside",
     to: "/mode/courtside",
     Icon: ClipboardList,
-    detail: "Team scoring, coaching and parent access",
+    detail: "Keep score for a team",
   },
 ];
 
@@ -75,9 +75,9 @@ export function ModeChooser() {
       <div className="w-full max-w-3xl py-10">
         <HoopJournalBrand />
         <h1 className="text-3xl font-bold tracking-tight mt-10 mb-5">
-          Choose your starting mode
+          How do you want to start?
         </h1>
-        <p className="text-zinc-300 mb-5">This is where Hoop Journal will open. You can try the other mode anytime.</p>
+        <p className="text-zinc-300 mb-5">Pick one now. You can try the other later.</p>
         <div className="grid grid-cols-2 gap-3 sm:gap-5">
           {options.map(({ name, mode, Icon, detail }) => (
             <button
@@ -88,7 +88,7 @@ export function ModeChooser() {
               className="text-left group rounded-xl border border-white/20 bg-zinc-950 hover:border-[#ff805e] focus-visible:border-[#ff805e] p-4 sm:p-8"
             >
               <Icon size={30} className="text-[#ff805e]" aria-hidden />
-              <h2 className="text-xl sm:text-3xl font-bold mt-8">{name}</h2>
+              <h2 className="text-xl sm:text-3xl font-bold mt-3">{name}</h2>
               <p className="text-zinc-400 text-sm mt-2">{detail}</p>
             </button>
           ))}
@@ -108,8 +108,8 @@ export function TryMode({ mode, preference }: { mode: Mode; preference: ModePref
     <section className="flex flex-1 items-center justify-center bg-black p-6 text-white">
       <div className="max-w-md text-center">
         <Icon size={36} className="mx-auto text-[#ff805e]" aria-hidden />
-        <h1 className="mt-4 text-2xl font-bold">{option.name} Mode</h1>
-        <p className="mt-3 text-zinc-300">{option.detail}. Setting up this mode is optional and won’t change where Hoop Journal opens.</p>
+        <h1 className="mt-4 text-2xl font-bold">Try {option.name} Mode</h1>
+        <p className="mt-3 text-zinc-300">{option.detail}. Your starting mode stays the same.</p>
         <button type="button" disabled={saving} onClick={() => void select(mode)} className="mt-5 rounded-lg bg-[#ff805e] px-5 py-3 font-bold text-black">
           Try {option.name} Mode
         </button>

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import {
   LogOut, Settings, Shield, UserCircle, UserPlus, Calendar,
-  HelpCircle, MessageSquare, Gamepad2, Bell, Zap, Users,
+  HelpCircle, MessageSquare, Gamepad2, Bell, Zap,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useActiveProfile } from '@/hooks/useActiveProfile';
@@ -193,11 +193,6 @@ export function MoreMenu({
           {/* ── APP Section ── */}
           <div className="space-y-0.5 mb-3">
             <SectionLabel>App</SectionLabel>
-            <MenuRow
-              icon={Users}
-              label="Legacy Team Mode"
-              onClick={() => { navigate('/team-mode'); onOpenChange(false); }}
-            />
             <MenuRow
               icon={Settings}
               label="Settings"
