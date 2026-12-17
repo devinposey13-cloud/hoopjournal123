@@ -218,15 +218,82 @@ function editPlayer(id) {
   save();
   render();
 }
+// Upcoming games: scheduled events kept on the team, separate from scored games.
+// Importing only ever adds here. It never creates, changes or removes a scored game.
+const gameKey = (g) => g.date + "|" + String(g.opp).trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const upcoming = (t = team()) => (Array.isArray(t?.schedule) ? t.schedule : []);
+function importSchedule() {
+  const t = team();
+  if (reader || preview || !t || tab !== "Schedule") return;
+  const existing = [...upcoming(t), ...db.games.filter((g) => g.tid === tid)].map((g) => ({ opp: g.opp, date: g.date }));
+  pipe?.postMessage({ type: "schedule-import", team: tid, name: t.name + " · " + t.season, existing });
+}
+function addScheduledGames(rows) {
+  const t = team();
+  if (reader || preview || !t || !Array.isArray(rows)) return;
+  const taken = new Set([...upcoming(t), ...db.games.filter((g) => g.tid === tid)].map(gameKey));
+  const list = upcoming(t).slice();
+  let added = 0;
+  for (const row of rows.slice(0, 200)) {
+    const g = {
+      id: uid(),
+      opp: String(row?.opp ?? "").trim().slice(0, 80),
+      date: String(row?.date ?? ""),
+      time: /^([01]\d|2[0-3]):[0-5]\d$/.test(row?.time) ? row.time : "",
+      tz: String(row?.tz ?? "").slice(0, 60),
+      side: row?.side === "home" || row?.side === "away" ? row.side : "",
+      location: String(row?.location ?? "").trim().slice(0, 120),
+    };
+    if (!g.time) g.tz = "";
+    if (!g.opp || !/^\d{4}-\d{2}-\d{2}$/.test(g.date) || taken.has(gameKey(g)) || list.length >= 200) continue;
+    taken.add(gameKey(g));
+    list.push(g);
+    added++;
+  }
+  if (added) {
+    t.schedule = list;
+    save();
+  }
+  render();
+  pipe?.postMessage({ type: "schedule-added", added, skipped: rows.length - added });
+}
+function removeScheduled(id) {
+  const t = team();
+  if (reader || preview || !t || !confirm("Remove this upcoming game from the schedule?")) return;
+  t.schedule = upcoming(t).filter((g) => g.id !== id);
+  save();
+  render();
+}
+function startScheduled(id) {
+  const s = upcoming().find((g) => g.id === id);
+  if (reader || preview || !s) return;
+  if (!team().players.length) return alert("Add roster players first.");
+  team().schedule = upcoming().filter((g) => g.id !== id);
+  createGame(s.opp, s.date);
+}
+function upcomingList(t) {
+  const rows = upcoming(t)
+    .slice()
+    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+    .map(
+      (g) =>
+        `<p>${esc(g.date)} · ${g.time ? esc(g.time) + (g.tz ? " " + esc(g.tz) : "") : "Time TBD"} · ${g.side === "away" ? "at" : g.side === "home" ? "vs" : "opponent:"} ${esc(g.opp)}${g.side ? "" : " · Home/away TBD"}${g.location ? " · " + esc(g.location) : ""} <button onclick="startScheduled('${g.id}')">Start game</button><button onclick="removeScheduled('${g.id}')" aria-label="Remove upcoming game against ${esc(g.opp)}">Remove</button></p>`,
+    )
+    .join("");
+  return `<section><h2>Upcoming</h2>${preview ? "" : '<button onclick="importSchedule()">Import schedule</button>'}${rows || "<p>No upcoming games yet.</p>"}</section>`;
+}
 function newGame() {
   let o = $("opp").value.trim();
   if (!o || !team().players.length)
     return alert("Enter an opponent and add roster players first.");
+  createGame(o, $("date").value);
+}
+function createGame(o, date) {
   let g = {
     id: uid(),
     tid,
     opp: o,
-    date: $("date").value,
+    date,
     period: 1,
     op: 0,
     done: false,
@@ -1394,7 +1461,7 @@ function render() {
       h += `<section><h2>Roster</h2><input id="num" placeholder="Jersey #" size="5"><input id="pn" placeholder="Player name"><button onclick="addPlayer()">Add player</button>${preview ? "" : '<button onclick="importRoster()">Import roster from photo</button>'}<button class="primary" onclick="go('Schedule')">Schedule →</button>${t.players.map((p) => `${rosterRow(p)}`).join("")}</section>`;
   } else if (!t) h += "<section>Create a team first.</section>";
   else if (tab === "Schedule") {
-    h += `<section><h2>New game</h2><input id="opp" placeholder="Opponent"><input id="date" type="date" value="${new Date().toLocaleDateString("sv-SE")}"><button onclick="newGame()">Start game</button></section><section><h2>Game history</h2>${gs.map((g) => `<p>${esc(g.date)} · vs ${esc(g.opp)} · ${stats(g.events)[0]}–${g.op} · ${g.done ? "Final" : "In progress"} <button onclick="openGame('${g.id}')">Open</button></p>`).join("")}</section>`;
+    h += `<section><h2>New game</h2><input id="opp" placeholder="Opponent"><input id="date" type="date" value="${new Date().toLocaleDateString("sv-SE")}"><button onclick="newGame()">Start game</button></section>${upcomingList(t)}<section><h2>Game history</h2>${gs.map((g) => `<p>${esc(g.date)} · vs ${esc(g.opp)} · ${stats(g.events)[0]}–${g.op} · ${g.done ? "Final" : "In progress"} <button onclick="openGame('${g.id}')">Open</button></p>`).join("")}</section>`;
   } else if (tab === "Live game") {
     if (!g) h += "<section>Start or open a game from Schedule.</section>";
     else h = live(g);
@@ -1422,6 +1489,10 @@ window.addEventListener("message", (e) => {
   pipe.onmessage = ({ data }) => {
     if (data?.paperBookError) {
       alert("Could not export the scorebook PDF. Please try again.");
+      return;
+    }
+    if (data?.scheduleRows) {
+      addScheduledGames(data.scheduleRows);
       return;
     }
     if (data?.rosterRows) {

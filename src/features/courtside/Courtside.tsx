@@ -10,6 +10,7 @@ import { TeamAccess } from "./TeamAccess";
 import { TeamStart } from "./TeamStart";
 import { Family } from "./Family";
 import { RosterImport } from "./RosterImport";
+import { ScheduleImport } from "./ScheduleImport";
 import { explain, forgetTeamLink, parseTeamLink, readTeamLink, rememberTeamLink, type TeamLink } from "./teamLinks";
 import { bad, good, linkish, muted, strip, type, wrap } from "./ui";
 import {
@@ -324,6 +325,9 @@ function Coach({ uid, initial, fresh, data, changed, full, immersive, access, cl
   const [rosterJob, setRosterJob] = useState<{ team: string | null; existing: Array<{ name: string; num: string }>; limit: number }>();
   const [addPlayers, setAddPlayers] = useState<{ rows: Array<{ name: string; num: string }>; n: number }>();
   const [rosterNote, setRosterNote] = useState("");
+  // Schedule import: same hand-off as the roster import, for upcoming games.
+  const [scheduleJob, setScheduleJob] = useState<{ team: string; name: string; existing: Array<{ opp: string; date: string }> }>();
+  const [addGames, setAddGames] = useState<{ rows: object[]; n: number }>();
   const cache = "hj:courtside:pending:" + uid;
   const [draft] = useState<Owner | undefined>(() => {
     try {
@@ -501,6 +505,17 @@ function Coach({ uid, initial, fresh, data, changed, full, immersive, access, cl
           }}
         />
       )}
+      {scheduleJob && !full && (
+        <ScheduleImport
+          teamName={scheduleJob.name}
+          existing={scheduleJob.existing}
+          onClose={() => setScheduleJob(undefined)}
+          onAdd={(rows) => {
+            setAddGames({ rows, n: Date.now() });
+            setScheduleJob(undefined);
+          }}
+        />
+      )}
       {rosterNote && !full && (
         <p role="status" className={wrap + " flex gap-3 py-2 text-sm"}>
           <span className="mr-auto">{rosterNote}</span>
@@ -517,11 +532,25 @@ function Coach({ uid, initial, fresh, data, changed, full, immersive, access, cl
         immersive={immersive}
         start={start}
         addPlayers={addPlayers}
+        addGames={addGames}
         importRoster={(job) => {
           closeAccess();
           setRosterNote("");
+          setScheduleJob(undefined);
           setRosterJob(job);
         }}
+        importSchedule={(job) => {
+          closeAccess();
+          setRosterNote("");
+          setRosterJob(undefined);
+          setScheduleJob(job);
+        }}
+        scheduleAdded={(added, skipped) =>
+          setRosterNote(
+            `${added} upcoming game${added === 1 ? "" : "s"} added to the schedule.` +
+              (skipped ? ` ${skipped} skipped because ${skipped === 1 ? "it is" : "they are"} already on the schedule.` : ""),
+          )
+        }
         rosterAdded={(added, skipped) =>
           setRosterNote(
             `${added} player${added === 1 ? "" : "s"} added to the roster.` +

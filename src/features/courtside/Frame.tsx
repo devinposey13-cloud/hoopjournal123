@@ -57,6 +57,10 @@ type Props = {
   importRoster?: (job: { team: string | null; existing: Array<{ name: string; num: string }>; limit: number }) => void;
   rosterAdded?: (added: number, skipped: number) => void;
   addPlayers?: { rows: Array<{ name: string; num: string }>; n: number };
+  // Coach: "Import schedule" in Games. Same shape as the roster import.
+  importSchedule?: (job: { team: string; name: string; existing: Array<{ opp: string; date: string }> }) => void;
+  scheduleAdded?: (added: number, skipped: number) => void;
+  addGames?: { rows: object[]; n: number };
   exploreMyGame?: () => void;
   linkProfile?: () => void;
 };
@@ -71,6 +75,10 @@ export function Frame(props: Props) {
     if (props.mode === "coach" && props.addPlayers) port.current?.postMessage({ rosterRows: props.addPlayers.rows });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.addPlayers?.n]);
+  useEffect(() => {
+    if (props.mode === "coach" && props.addGames) port.current?.postMessage({ scheduleRows: props.addGames.rows });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.addGames?.n]);
   useEffect(() => {
     if (props.mode === "viewer") port.current?.postMessage(props.book);
   }, [props.book, props.mode]);
@@ -101,6 +109,13 @@ export function Frame(props: Props) {
               existing: data.existing.map((p: { name?: unknown; num?: unknown }) => ({ name: String(p.name ?? ""), num: String(p.num ?? "") })),
               limit: Number(data.limit) || 80,
             });
+          if (data.type === "schedule-import" && now.mode === "coach" && typeof data.team === "string" && Array.isArray(data.existing))
+            now.importSchedule?.({
+              team: data.team,
+              name: String(data.name ?? ""),
+              existing: data.existing.map((g: { opp?: unknown; date?: unknown }) => ({ opp: String(g.opp ?? ""), date: String(g.date ?? "") })),
+            });
+          if (data.type === "schedule-added" && now.mode === "coach") now.scheduleAdded?.(Number(data.added) || 0, Number(data.skipped) || 0);
           if (data.type === "roster-added" && now.mode === "coach") now.rosterAdded?.(Number(data.added) || 0, Number(data.skipped) || 0);
           if (data.type === "my-game" && now.mode === "viewer") now.exploreMyGame?.();
           if (data.type === "link-profile" && now.mode === "viewer") now.linkProfile?.();

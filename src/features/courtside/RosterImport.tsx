@@ -1,40 +1,19 @@
 import { useRef, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { callFunction, photoToBase64 } from "./photo";
 import { button, field, heading, linkish, muted, primary, wrap } from "./ui";
 import { check, confirmed, NAME_MAX, toRows, type Player, type Row } from "./rosterImport";
 
 type Found = Array<{ name?: string; number?: string; unclear?: boolean }>;
 const TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-// Shrinks the photo in memory and sends it once to be read. It is never stored:
-// not on this device, not in the cloud, and it is gone when this panel closes.
+// Reads names and jersey numbers from a roster photo. The photo is sent once and never stored.
 export async function readRosterPhoto(file: File, team: string | null): Promise<Found> {
-  if (file.size > 20 * 1024 * 1024) throw new Error("That photo is over 20 MB. Choose a smaller one.");
-  let bitmap: ImageBitmap;
-  try {
-    bitmap = await createImageBitmap(file);
-  } catch {
-    throw new Error("This photo format can’t be opened here. Choose a JPEG, PNG or WebP photo, or take a screenshot of it.");
-  }
-  const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const imageBase64 = canvas.toDataURL("image/jpeg", 0.85).split(",")[1];
-  const { data, error } = await supabase.functions.invoke("parse-roster-image", {
-    body: { imageBase64, mimeType: "image/jpeg", team },
-  });
-  if (error) {
-    let message = "";
-    try {
-      message = (await (error as { context?: Response }).context?.json())?.error ?? "";
-    } catch {
-      /* no readable reason */
-    }
-    throw new Error(message || "The photo couldn’t be read. Check your connection, or type the players in instead.");
-  }
+  const imageBase64 = await photoToBase64(file);
+  const data = await callFunction<{ players?: Found }>(
+    "parse-roster-image",
+    { imageBase64, mimeType: "image/jpeg", team },
+    "The photo couldn’t be read. Check your connection, or type the players in instead.",
+  );
   return Array.isArray(data?.players) ? data.players : [];
 }
 
